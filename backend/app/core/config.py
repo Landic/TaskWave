@@ -1,0 +1,60 @@
+from functools import lru_cache
+from typing import Annotated, Literal
+
+from pydantic import field_validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+INSECURE_JWT_SECRET = "dev-insecure-secret-change-me"  # noqa: S105 — только для dev/test
+
+
+class Settings(BaseSettings):
+    """Настройки приложения. Все значения берутся из переменных окружения."""
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    app_env: Literal["dev", "test", "prod"] = "dev"
+    app_name: str = "TaskWave"
+
+    database_url: str = "postgresql+asyncpg://taskwave:taskwave@localhost:5440/taskwave"
+    redis_url: str = "redis://localhost:6380/0"
+
+    jwt_secret: str = INSECURE_JWT_SECRET
+    jwt_algorithm: str = "HS256"
+    access_token_ttl_minutes: int = 15
+    refresh_token_ttl_days: int = 30
+
+    cors_origins: Annotated[list[str], NoDecode] = [
+        "http://localhost:5173",
+        "http://localhost:8080",
+    ]
+
+    smtp_host: str = "localhost"
+    smtp_port: int = 1025
+    smtp_from: str = "TaskWave <no-reply@taskwave.local>"
+    frontend_url: str = "http://localhost:5173"
+
+    log_level: str = "INFO"
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def _split_origins(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [item.strip() for item in value.split(",") if item.strip()]
+        return value
+
+    @model_validator(mode="after")
+    def _check_prod_secrets(self) -> "Settings":
+        if self.app_env == "prod" and (
+            self.jwt_secret == INSECURE_JWT_SECRET or len(self.jwt_secret) < 32
+        ):
+            raise ValueError("JWT_SECRET must be set to a random value of 32+ chars in prod")
+        return self
+
+    @property
+    def is_prod(self) -> bool:
+        return self.app_env == "prod"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
