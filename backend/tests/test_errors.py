@@ -16,7 +16,7 @@ def _make_app() -> FastAPI:
 
     @app.get("/missing")
     async def missing() -> None:
-        raise NotFoundError("Карточка не найдена", code="card_not_found")
+        raise NotFoundError("Card not found", code="card_not_found")
 
     @app.get("/conflict")
     async def conflict() -> None:
@@ -44,7 +44,7 @@ async def test_app_error_format(error_client: AsyncClient) -> None:
 
     assert response.status_code == 404
     assert response.json() == {
-        "error": {"code": "card_not_found", "message": "Карточка не найдена", "details": None}
+        "error": {"code": "card_not_found", "message": "Card not found", "details": None}
     }
 
 
@@ -54,7 +54,7 @@ async def test_app_error_defaults_and_details(error_client: AsyncClient) -> None
     assert response.status_code == 409
     assert response.json()["error"] == {
         "code": "conflict",
-        "message": "Конфликт данных",
+        "message": "Conflict",
         "details": {"field": "email"},
     }
 
@@ -81,6 +81,6 @@ async def test_unhandled_error_hides_details(error_client: AsyncClient) -> None:
     assert response.status_code == 500
     assert response.json()["error"] == {
         "code": "internal_error",
-        "message": "Внутренняя ошибка сервера",
+        "message": "Internal server error",
         "details": None,
     }

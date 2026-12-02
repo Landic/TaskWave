@@ -1,16 +1,17 @@
-"""Общие фикстуры тестов.
+"""Shared test fixtures.
 
-Тесты работают с реальными PostgreSQL и Redis (см. docker compose):
-- БД `taskwave_test` создаётся автоматически и мигрируется один раз за сессию;
-- каждый тест выполняется в транзакции, которая откатывается (commit внутри кода = savepoint);
-- Redis — отдельная логическая БД (15), очищается после каждого теста.
+Tests run against real PostgreSQL and Redis (see docker compose):
+- the `taskwave_test` database is created automatically and migrated once per session;
+- each test runs inside a transaction that is rolled back (a commit in code = a savepoint);
+- Redis uses a separate logical DB (15) that is flushed after every test.
 """
 
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 
-# Настройки окружения должны быть заданы до импорта приложения.
+# Environment settings must be set before the application is imported.
 os.environ["APP_ENV"] = "test"
+os.environ["BCRYPT_ROUNDS"] = "4"
 os.environ.setdefault(
     "TEST_DATABASE_URL", "postgresql+asyncpg://taskwave:taskwave@localhost:5440/taskwave_test"
 )
@@ -113,3 +114,18 @@ def app(db: AsyncSession, redis: Redis) -> FastAPI:
 async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
         yield ac
+
+
+@pytest.fixture
+async def make_client(app: FastAPI) -> AsyncIterator[Callable[[], AsyncClient]]:
+    """Factory of independent clients (separate cookies) for multi-session scenarios."""
+    clients: list[AsyncClient] = []
+
+    def factory() -> AsyncClient:
+        ac = AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
+        clients.append(ac)
+        return ac
+
+    yield factory
+    for ac in clients:
+        await ac.aclose()

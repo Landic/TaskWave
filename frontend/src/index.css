@@ -1,13 +1,13 @@
 @import '@fontsource-variable/inter';
 @import 'tailwindcss';
 
-/* Тёмная тема включается классом .dark на <html> */
+/* Dark theme is enabled by the .dark class on <html> */
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
 
-  /* Основной цвет (макет) */
+  /* Primary color (from the mockup) */
   --color-primary-50: #eef2fd;
   --color-primary-100: #dbe3fb;
   --color-primary-200: #bccbf6;
@@ -19,7 +19,7 @@
   --color-primary-800: #223787;
   --color-primary-900: #20326c;
 
-  /* Палитра фонов досок и обложек */
+  /* Board background and card cover palette */
   --color-board-blue: #2b4fcf;
   --color-board-orange: #c2410c;
   --color-board-green: #1f8a5b;

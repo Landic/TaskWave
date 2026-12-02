@@ -45,6 +45,6 @@ SessionLocal = async_sessionmaker(engine, expire_on_commit=False)
 
 
 async def get_db() -> AsyncIterator[AsyncSession]:
-    """FastAPI-зависимость: сессия на запрос. Коммит выполняет сервисный слой."""
+    """FastAPI dependency: one session per request. The service layer commits."""
     async with SessionLocal() as session:
         yield session

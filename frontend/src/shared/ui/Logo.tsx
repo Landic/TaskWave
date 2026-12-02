@@ -2,7 +2,7 @@ import { clsx } from 'clsx';
 
 interface LogoProps {
   className?: string;
-  /** Показывать ли название рядом со значком */
+  /** Whether to show the name next to the icon */
   withText?: boolean;
 }
 

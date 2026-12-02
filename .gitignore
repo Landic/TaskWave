@@ -35,3 +35,7 @@ backups/
 *.swp
 .DS_Store
 Thumbs.db
+
+# Documentation is not stored in the repository for now
+docs/
+*.md

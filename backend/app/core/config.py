@@ -4,11 +4,11 @@ from typing import Annotated, Literal
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
-INSECURE_JWT_SECRET = "dev-insecure-secret-change-me"  # noqa: S105 — только для dev/test
+INSECURE_JWT_SECRET = "dev-insecure-jwt-secret-change-me-in-prod"  # noqa: S105 — dev/test only
 
 
 class Settings(BaseSettings):
-    """Настройки приложения. Все значения берутся из переменных окружения."""
+    """Application settings. All values come from environment variables."""
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_ttl_minutes: int = 15
     refresh_token_ttl_days: int = 30
+    # Refresh token lifetime without "Remember me" (the cookie lives until the browser closes)
+    session_refresh_ttl_hours: int = 24
+    # bcrypt cost (lowered in tests for speed)
+    bcrypt_rounds: int = 12
 
     cors_origins: Annotated[list[str], NoDecode] = [
         "http://localhost:5173",

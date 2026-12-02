@@ -44,8 +44,8 @@ async def _check_redis(redis: Redis) -> CheckStatus:
 @router.get(
     "/health",
     response_model=HealthResponse,
-    summary="Проверка работоспособности",
-    responses={503: {"model": HealthResponse, "description": "Зависимость недоступна"}},
+    summary="Health check",
+    responses={503: {"model": HealthResponse, "description": "A dependency is unavailable"}},
 )
 async def health(
     response: Response,

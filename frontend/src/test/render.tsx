@@ -3,7 +3,7 @@ import { render, type RenderResult } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router-dom';
 
-/** Рендер маршрутов приложения в памяти с изолированным QueryClient. */
+/** Renders app routes in memory with an isolated QueryClient. */
 export function renderRoutes(routes: RouteObject[], initialPath = '/'): RenderResult {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },

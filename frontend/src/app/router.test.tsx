@@ -11,7 +11,7 @@ describe('router', () => {
     renderRoutes(routes, '/');
 
     expect(screen.getByText('TaskWave')).toBeInTheDocument();
-    expect(await screen.findByText('API работает')).toBeInTheDocument();
+    expect(await screen.findByText('API is up')).toBeInTheDocument();
   });
 
   it('reports unavailable API', async () => {
@@ -19,13 +19,13 @@ describe('router', () => {
 
     renderRoutes(routes, '/');
 
-    expect(await screen.findByText('API недоступен')).toBeInTheDocument();
+    expect(await screen.findByText('API is unavailable')).toBeInTheDocument();
   });
 
   it('renders 404 page for unknown routes', () => {
     renderRoutes(routes, '/no-such-page');
 
-    expect(screen.getByRole('heading', { name: 'Страница не найдена' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'На главную' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to home page' })).toHaveAttribute('href', '/');
   });
 });

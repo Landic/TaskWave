@@ -1,4 +1,4 @@
-"""Расширения PostgreSQL: pg_trgm для поиска по подстроке.
+"""PostgreSQL extensions: pg_trgm for substring search.
 
 Revision ID: 0001
 Revises:

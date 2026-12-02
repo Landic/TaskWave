@@ -1,4 +1,4 @@
-"""Единый формат ошибок API: {"error": {"code", "message", "details"}}."""
+"""Unified API error format: {"error": {"code", "message", "details"}}."""
 
 import logging
 from typing import Any, cast
@@ -14,11 +14,11 @@ logger = logging.getLogger(__name__)
 
 
 class AppError(Exception):
-    """Базовая ошибка бизнес-логики, преобразуемая в HTTP-ответ."""
+    """Base business-logic error that is converted into an HTTP response."""
 
     status_code: int = status.HTTP_400_BAD_REQUEST
     code: str = "bad_request"
-    message: str = "Некорректный запрос"
+    message: str = "Bad request"
 
     def __init__(
         self,
@@ -40,25 +40,25 @@ class AppError(Exception):
 class NotFoundError(AppError):
     status_code = status.HTTP_404_NOT_FOUND
     code = "not_found"
-    message = "Объект не найден"
+    message = "Not found"
 
 
 class PermissionDeniedError(AppError):
     status_code = status.HTTP_403_FORBIDDEN
     code = "forbidden"
-    message = "Недостаточно прав"
+    message = "Insufficient permissions"
 
 
 class UnauthorizedError(AppError):
     status_code = status.HTTP_401_UNAUTHORIZED
     code = "unauthorized"
-    message = "Требуется аутентификация"
+    message = "Authentication required"
 
 
 class ConflictError(AppError):
     status_code = status.HTTP_409_CONFLICT
     code = "conflict"
-    message = "Конфликт данных"
+    message = "Conflict"
 
 
 _HTTP_CODES: dict[int, str] = {
@@ -92,9 +92,7 @@ async def _validation_error_handler(_: Request, exc: RequestValidationError) -> 
     ]
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-        content=jsonable_encoder(
-            error_body("validation_error", "Ошибка валидации данных", details)
-        ),
+        content=jsonable_encoder(error_body("validation_error", "Validation error", details)),
     )
 
 
@@ -112,7 +110,7 @@ async def _unhandled_error_handler(request: Request, exc: Exception) -> JSONResp
     logger.exception("Unhandled error on %s %s", request.method, request.url.path, exc_info=exc)
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        content=error_body("internal_error", "Внутренняя ошибка сервера"),
+        content=error_body("internal_error", "Internal server error"),
     )
 
 

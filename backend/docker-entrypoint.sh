@@ -1,5 +1,5 @@
 #!/bin/sh
-# Ожидание БД и применение миграций перед запуском процесса (отключается RUN_MIGRATIONS=0).
+# Waits for the database and applies migrations before starting the process (disable with RUN_MIGRATIONS=0).
 set -e
 
 if [ "${RUN_MIGRATIONS:-1}" = "1" ]; then

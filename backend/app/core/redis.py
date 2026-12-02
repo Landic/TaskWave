@@ -6,7 +6,7 @@ _redis: Redis | None = None
 
 
 def get_redis() -> Redis:
-    """Общий клиент Redis (пул соединений) на процесс."""
+    """Shared Redis client (connection pool) per process."""
     global _redis
     if _redis is None:
         _redis = Redis.from_url(get_settings().redis_url, decode_responses=True)

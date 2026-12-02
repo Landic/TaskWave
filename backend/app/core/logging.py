@@ -1,4 +1,4 @@
-"""Логирование: текст в dev, JSON в prod; request-id в каждой записи."""
+"""Logging: plain text in dev, JSON in prod; request id in every record."""
 
 import json
 import logging
@@ -48,7 +48,7 @@ def setup_logging(level: str, *, json_format: bool) -> None:
 
 
 class RequestIdMiddleware:
-    """Берёт X-Request-ID из запроса (или генерирует) и возвращает его в ответе."""
+    """Takes X-Request-ID from the request (or generates one) and returns it in the response."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app

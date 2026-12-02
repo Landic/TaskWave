@@ -14,7 +14,7 @@ if config.config_file_name is not None and config.attributes.get("configure_logg
 
 target_metadata = Base.metadata
 
-# Ключ advisory-lock: несколько реплик API не применяют миграции одновременно.
+# Advisory lock key: several API replicas never apply migrations at the same time.
 MIGRATION_LOCK_KEY = 0x7A5C_0001
 
 

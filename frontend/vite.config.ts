@@ -5,7 +5,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
-// Адрес API для dev-прокси: локально — порт из docker compose, в контейнере — http://api:8000
+// API address for the dev proxy: the docker compose port locally, http://api:8000 inside a container
 const apiTarget = process.env.VITE_API_PROXY ?? 'http://localhost:8010';
 
 export default defineConfig({
@@ -16,7 +16,7 @@ export default defineConfig({
   server: {
     host: true,
     port: 5173,
-    // На Docker Desktop (Windows/macOS) события файловой системы из тома не доходят — нужен polling
+    // On Docker Desktop (Windows/macOS) file events from mounted volumes don't arrive — polling is needed
     watch: { usePolling: process.env.VITE_USE_POLLING === 'true' },
     proxy: {
       '/api': { target: apiTarget, changeOrigin: true },

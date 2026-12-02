@@ -1,11 +1,11 @@
-# Окружение разработки: docker compose up
+# Development environment: docker compose up
 name: taskwave
 
 x-backend-env: &backend-env
   APP_ENV: ${APP_ENV:-dev}
   DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-taskwave}:${POSTGRES_PASSWORD:-taskwave}@postgres:5432/${POSTGRES_DB:-taskwave}
   REDIS_URL: redis://redis:6379/0
-  JWT_SECRET: ${JWT_SECRET:-dev-insecure-secret-change-me}
+  JWT_SECRET: ${JWT_SECRET:-dev-insecure-jwt-secret-change-me-in-prod}
   CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:8080}
   SMTP_HOST: mailpit
   SMTP_PORT: 1025
