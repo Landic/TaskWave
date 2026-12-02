@@ -66,6 +66,23 @@ services:
       retries: 10
       start_period: 15s
 
+  web:
+    build:
+      context: ./frontend
+      target: dev
+    environment:
+      VITE_API_PROXY: http://api:8000
+      VITE_USE_POLLING: "true"
+    volumes:
+      - ./frontend:/app
+      - web_node_modules:/app/node_modules
+    ports:
+      - "${WEB_PORT:-5173}:5173"
+    depends_on:
+      api:
+        condition: service_healthy
+
 volumes:
   pgdata:
   uploads:
+  web_node_modules:
