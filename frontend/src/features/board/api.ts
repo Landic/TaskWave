@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { moveCard, moveList, type Anchor } from '@/features/board/moves';
 import { boardKeys } from '@/features/boards/api';
 import { apiRequest } from '@/shared/api/client';
 import { isApiError } from '@/shared/api/errors';
@@ -8,21 +9,14 @@ import type {
   BoardListOut,
   BoardListWithCards,
   Card,
+  CardMoveResult,
   CardPreview,
 } from '@/shared/api/types';
 import { toast } from '@/shared/ui/toast';
 
+export { isTemp, tempId } from '@/features/board/temp';
+
 const GAP = 1024;
-
-export const TEMP_PREFIX = 'temp-';
-
-export function tempId(): string {
-  return `${TEMP_PREFIX}${crypto.randomUUID()}`;
-}
-
-export function isTemp(id: string): boolean {
-  return id.startsWith(TEMP_PREFIX);
-}
 
 function byPosition<T extends { position: number }>(items: T[]): T[] {
   return [...items].sort((a, b) => a.position - b.position);
@@ -150,6 +144,18 @@ export interface ListChanges {
   is_archived?: boolean;
 }
 
+export function useMoveList(boardId: string) {
+  return useBoardMutation(boardId, {
+    mutationFn: ({ listId, anchor }: { listId: string; anchor: Anchor }) =>
+      // Both keys are sent: `null` in both means "to the end"
+      apiRequest<BoardListOut>(`/lists/${listId}`, { method: 'PATCH', body: anchor }),
+    optimistic: (board, { listId, anchor }) => moveList(board, listId, anchor),
+    reconcile: (board, updated) =>
+      mapList(board, updated.id, (list) => ({ ...list, position: updated.position })),
+    errorMessage: 'Could not move the list. Please try again.',
+  });
+}
+
 export function useUpdateList(boardId: string) {
   return useBoardMutation(boardId, {
     mutationFn: ({ listId, changes }: { listId: string; changes: ListChanges }) =>
@@ -208,5 +214,36 @@ export function useCreateCard(boardId: string) {
         cards: byPosition(list.cards.map((item) => (item.id === id ? cardToPreview(card) : item))),
       })),
     errorMessage: 'Could not add the card. Please try again.',
+  });
+}
+
+export interface CardMoveVars {
+  cardId: string;
+  listId: string;
+  anchor: Anchor;
+}
+
+export function useMoveCard(boardId: string) {
+  return useBoardMutation(boardId, {
+    mutationFn: ({ cardId, listId, anchor }: CardMoveVars) =>
+      apiRequest<CardMoveResult>(`/cards/${cardId}/move`, {
+        method: 'POST',
+        body: { list_id: listId, ...anchor },
+      }),
+    optimistic: (board, { cardId, listId, anchor }) => moveCard(board, cardId, listId, anchor),
+    reconcile: (board, { card, renumbered }) => {
+      const positions = new Map(renumbered.map((item) => [item.id, item.position]));
+      positions.set(card.id, card.position);
+      return mapList(board, card.list_id, (list) => ({
+        ...list,
+        cards: byPosition(
+          list.cards.map((item) => {
+            const position = positions.get(item.id);
+            return position === undefined ? item : { ...item, position };
+          }),
+        ),
+      }));
+    },
+    errorMessage: 'Could not move the card. Please try again.',
   });
 }

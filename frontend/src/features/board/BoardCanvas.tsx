@@ -1,14 +1,72 @@
-import { useMemo } from 'react';
+import { DndContext, DragOverlay, useDroppable } from '@dnd-kit/core';
+import { horizontalListSortingStrategy, SortableContext } from '@dnd-kit/sortable';
+import { clsx } from 'clsx';
+import { Plus } from 'lucide-react';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { tempId, useCreateList } from '@/features/board/api';
+import { CardTile } from '@/features/board/CardTile';
 import { Composer } from '@/features/board/Composers';
 import { FilterBar } from '@/features/board/FilterBar';
 import { matchesFilters } from '@/features/board/filters';
 import { ListColumn } from '@/features/board/ListColumn';
+import { useBoardDnd, type Column } from '@/features/board/useBoardDnd';
 import { useBoardFilters, useNow } from '@/features/board/useBoardFilters';
 import type { BoardDetail } from '@/shared/api/types';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { Skeleton } from '@/shared/ui/Skeleton';
+
+interface ListTabProps {
+  column: Column;
+  active: boolean;
+  onSelect: () => void;
+}
+
+/** Mobile list tab "Title · N"; a card held over it moves to that list. */
+function ListTab({ column, active, onSelect }: ListTabProps) {
+  const { setNodeRef, isOver } = useDroppable({
+    id: `tab:${column.list.id}`,
+    data: { type: 'tab', listId: column.list.id },
+  });
+  return (
+    <button
+      ref={setNodeRef}
+      type="button"
+      aria-current={active || undefined}
+      onClick={onSelect}
+      className={clsx(
+        'h-9 shrink-0 rounded-full px-3 text-sm font-medium whitespace-nowrap transition-colors',
+        active ? 'bg-white text-slate-900' : 'bg-white/15 text-white hover:bg-white/25',
+        isOver && 'ring-2 ring-white ring-offset-2 ring-offset-primary-600',
+      )}
+    >
+      {column.list.title} · {column.list.cards.length}
+    </button>
+  );
+}
+
+/** Column preview that follows the pointer while a list is dragged. */
+function ListDragPreview({ column }: { column: Column }) {
+  return (
+    <div className="w-72 rotate-2 rounded-xl bg-slate-100 p-2 text-slate-900 shadow-2xl dark:bg-ink-900 dark:text-slate-100">
+      <p className="px-1.5 pb-2 text-sm font-semibold">{column.list.title}</p>
+      <div className="flex flex-col gap-2">
+        {column.cards.slice(0, 4).map((card) => (
+          <div
+            key={card.id}
+            className="truncate rounded-lg bg-white px-3 py-2 text-sm shadow-xs dark:bg-ink-800"
+          >
+            {card.title}
+          </div>
+        ))}
+        {column.cards.length > 4 && (
+          <p className="px-1.5 text-xs text-slate-500">+{column.cards.length - 4} more</p>
+        )}
+      </div>
+    </div>
+  );
+}
 
 interface BoardCanvasProps {
   board: BoardDetail;
@@ -16,13 +74,15 @@ interface BoardCanvasProps {
   userId?: string;
 }
 
-/** Filter bar and the horizontally scrolling lists. */
+/** Filter bar and the horizontally scrolling lists with drag and drop. */
 export function BoardCanvas({ board, canEdit, userId }: BoardCanvasProps) {
   const { filters, setFilters, active } = useBoardFilters();
   const now = useNow();
   const createList = useCreateList(board.id);
+  const [current, setCurrent] = useState(0);
+  const [composer, setComposer] = useState<{ listId: string; signal: number } | null>(null);
 
-  const lists = useMemo(
+  const filtered = useMemo<Column[]>(
     () =>
       board.lists.map((list) => ({
         list,
@@ -32,11 +92,49 @@ export function BoardCanvas({ board, canEdit, userId }: BoardCanvasProps) {
       })),
     [board.lists, active, filters, now, userId],
   );
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const showList = useCallback((index: number) => {
+    const scroller = scrollerRef.current;
+    const section = scroller?.querySelectorAll<HTMLElement>(':scope > section')[index];
+    if (!scroller || !section) return;
+    setCurrent(index);
+    scroller.scrollTo?.({ left: section.offsetLeft - 16, behavior: 'smooth' });
+  }, []);
+
+  const dnd = useBoardDnd(board, filtered, (listId) =>
+    showList(board.lists.findIndex((list) => list.id === listId)),
+  );
+  const columns = dnd.columns;
   const total = board.lists.reduce((sum, list) => sum + list.cards.length, 0);
-  const shown = lists.reduce((sum, item) => sum + item.cards.length, 0);
+  const shown = filtered.reduce((sum, item) => sum + item.cards.length, 0);
+  // Lists can disappear (archived, deleted): keep the current tab in range
+  const currentIndex = Math.max(0, Math.min(current, columns.length - 1));
+  const currentColumn = columns[currentIndex];
+
+  // Mobile: the list in view is the current tab
+  const onScroll = useCallback(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    const sections = [...scroller.querySelectorAll<HTMLElement>(':scope > section')];
+    const left = scroller.scrollLeft + scroller.clientWidth / 3;
+    let index = 0;
+    sections.forEach((section, i) => {
+      if (section.offsetLeft <= left) index = i;
+    });
+    setCurrent(index);
+  }, []);
+
+  const dragged =
+    dnd.active?.type === 'card'
+      ? columns.flatMap((column) => column.cards).find((card) => card.id === dnd.active?.id)
+      : undefined;
+  const draggedList =
+    dnd.active?.type === 'list'
+      ? columns.find((column) => column.list.id === dnd.active?.id)
+      : undefined;
 
   return (
-    <>
+    <DndContext {...dnd.dndProps}>
       <FilterBar
         filters={filters}
         onChange={setFilters}
@@ -44,27 +142,50 @@ export function BoardCanvas({ board, canEdit, userId }: BoardCanvasProps) {
         total={total}
         className="px-4 pb-3 sm:px-6"
       />
+      {columns.length > 1 && (
+        <nav
+          aria-label="Lists"
+          className="flex shrink-0 [scrollbar-width:none] gap-2 overflow-x-auto px-4 pb-3 md:hidden"
+        >
+          {columns.map((column, index) => (
+            <ListTab
+              key={column.list.id}
+              column={column}
+              active={index === currentIndex}
+              onSelect={() => showList(index)}
+            />
+          ))}
+        </nav>
+      )}
       <div
-        className="relative flex min-h-0 flex-1 snap-x snap-mandatory scroll-px-4 items-start gap-3 overflow-x-auto px-4 pb-4 sm:snap-none sm:px-6"
+        ref={scrollerRef}
+        onScroll={onScroll}
+        className="relative flex min-h-0 flex-1 snap-x snap-mandatory scroll-px-4 items-start gap-3 overflow-x-auto px-4 pb-4 md:snap-none md:px-6"
         // Keyboard users can scroll the lists sideways
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
         tabIndex={0}
         role="region"
-        aria-label="Lists"
+        aria-label="Board lists"
       >
-        {lists.map(({ list, cards }) => (
-          <ListColumn
-            key={list.id}
-            boardId={board.id}
-            list={list}
-            visibleCards={cards}
-            filtered={active}
-            canEdit={canEdit}
-            now={now}
-          />
-        ))}
+        <SortableContext
+          items={columns.map((column) => column.list.id)}
+          strategy={horizontalListSortingStrategy}
+        >
+          {columns.map(({ list, cards }) => (
+            <ListColumn
+              key={list.id}
+              boardId={board.id}
+              list={list}
+              visibleCards={cards}
+              filtered={active}
+              canEdit={canEdit}
+              now={now}
+              composerSignal={composer?.listId === list.id ? composer.signal : undefined}
+            />
+          ))}
+        </SortableContext>
         {canEdit ? (
-          <div className="w-[85vw] max-w-72 shrink-0 snap-start rounded-xl bg-white/20 p-2 sm:w-72 [&>button]:text-white [&>button]:hover:bg-white/15">
+          <div className="w-[calc(100vw-2rem)] shrink-0 snap-start rounded-xl bg-white/20 p-2 md:w-72 [&>button]:text-white [&>button]:hover:bg-white/15">
             <Composer
               openLabel={board.lists.length === 0 ? 'Add a list' : 'Add another list'}
               fieldLabel="New list title"
@@ -86,7 +207,36 @@ export function BoardCanvas({ board, canEdit, userId }: BoardCanvasProps) {
           )
         )}
       </div>
-    </>
+
+      {canEdit && currentColumn && (
+        <button
+          type="button"
+          aria-label={`Add card to ${currentColumn.list.title}`}
+          onClick={() =>
+            setComposer((value) => ({
+              listId: currentColumn.list.id,
+              signal: (value?.signal ?? 0) + 1,
+            }))
+          }
+          className="fixed right-5 bottom-5 z-20 inline-flex h-14 items-center gap-2 rounded-full bg-primary-600 px-5 font-semibold text-white shadow-lg hover:bg-primary-700 md:hidden dark:bg-primary-400 dark:text-ink-950"
+        >
+          <Plus className="size-5" aria-hidden="true" />
+          Card
+        </button>
+      )}
+
+      {createPortal(
+        <DragOverlay dropAnimation={{ duration: 180, easing: 'ease-out' }}>
+          {dragged && (
+            <div className="rotate-2 cursor-grabbing shadow-2xl">
+              <CardTile card={dragged} now={now} />
+            </div>
+          )}
+          {draggedList && <ListDragPreview column={draggedList} />}
+        </DragOverlay>,
+        document.body,
+      )}
+    </DndContext>
   );
 }
 

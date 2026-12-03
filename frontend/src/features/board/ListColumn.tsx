@@ -1,5 +1,8 @@
+import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import { clsx } from 'clsx';
-import { memo, useState } from 'react';
+import { GripVertical } from 'lucide-react';
+import { memo, useState, type KeyboardEventHandler } from 'react';
 
 import { isTemp, tempId, useCreateCard, useUpdateList } from '@/features/board/api';
 import { CardTile } from '@/features/board/CardTile';
@@ -16,7 +19,47 @@ interface ListColumnProps {
   filtered: boolean;
   canEdit: boolean;
   now: Date;
+  /** Changes when the mobile "+" button asks for the "Add card" composer of this list */
+  composerSignal?: number;
 }
+
+interface SortableCardProps {
+  card: CardPreview;
+  listId: string;
+  now: Date;
+  canEdit: boolean;
+}
+
+/** A draggable card; while it is dragged its place shows as a gap. */
+const SortableCard = memo(function SortableCard({ card, listId, now, canEdit }: SortableCardProps) {
+  const disabled = !canEdit || isTemp(card.id);
+  const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
+    id: card.id,
+    data: { type: 'card', listId },
+    disabled,
+    // Cards do not change size while dragging; 500 observers made drag start slow
+    resizeObserverConfig: { disabled: true },
+  });
+  return (
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={clsx('rounded-lg', isDragging && 'bg-slate-300/80 dark:bg-ink-700')}
+    >
+      <div
+        className={clsx(
+          'rounded-lg outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary-500',
+          !disabled && 'cursor-grab touch-manipulation active:cursor-grabbing',
+          isDragging && 'invisible',
+        )}
+        // The card content (priority, title, due date) is the accessible name
+        {...(disabled ? {} : { ...attributes, ...listeners })}
+      >
+        <CardTile card={card} now={now} />
+      </div>
+    </li>
+  );
+});
 
 /** One list on the board: header with WIP badge, cards and the "Add card" composer. */
 export const ListColumn = memo(function ListColumn({
@@ -26,6 +69,7 @@ export const ListColumn = memo(function ListColumn({
   filtered,
   canEdit,
   now,
+  composerSignal,
 }: ListColumnProps) {
   const updateList = useUpdateList(boardId);
   const createCard = useCreateCard(boardId);
@@ -35,17 +79,42 @@ export const ListColumn = memo(function ListColumn({
   const overLimit = list.wip_limit !== null && total > list.wip_limit;
   const headingId = `list-${list.id}-title`;
   const editable = canEdit && !pending;
+  const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
+    id: list.id,
+    data: { type: 'list' },
+    disabled: !editable || renaming,
+  });
+  // The header drags with the pointer; the grip button also drags with the keyboard, so typing
+  // in the title field never starts a drag
+  const { onKeyDown, ...pointerListeners } = listeners ?? {};
 
   return (
     <section
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
       aria-labelledby={headingId}
       className={clsx(
-        'flex max-h-full w-[85vw] max-w-72 shrink-0 snap-start flex-col rounded-xl bg-slate-100 text-slate-900 shadow-sm sm:w-72 dark:bg-ink-900 dark:text-slate-100',
+        'group/list flex max-h-full w-[calc(100vw-2rem)] shrink-0 snap-start flex-col rounded-xl bg-slate-100 text-slate-900 shadow-sm md:w-72 dark:bg-ink-900 dark:text-slate-100',
         overLimit && 'ring-2 ring-red-500',
         pending && 'opacity-70',
+        isDragging && 'opacity-40',
       )}
     >
-      <header className="flex items-center gap-1 px-2 pt-2 pb-1">
+      <header
+        className={clsx('flex items-center gap-1 px-2 pt-2 pb-1', editable && 'touch-manipulation')}
+        {...(editable ? pointerListeners : {})}
+      >
+        {editable && !renaming && (
+          <button
+            type="button"
+            {...attributes}
+            onKeyDown={onKeyDown as KeyboardEventHandler<HTMLButtonElement> | undefined}
+            aria-label={`Move list: ${list.title}`}
+            className="-mr-1 hidden size-6 shrink-0 cursor-grab items-center justify-center rounded text-slate-400 opacity-0 group-hover/list:opacity-100 focus-visible:opacity-100 md:inline-flex dark:text-slate-500"
+          >
+            <GripVertical className="size-4" aria-hidden="true" />
+          </button>
+        )}
         <h2 id={headingId} className="flex min-w-0 flex-1 items-center text-sm font-semibold">
           {editable ? (
             <InlineEdit
@@ -96,16 +165,19 @@ export const ListColumn = memo(function ListColumn({
         )}
       </header>
 
-      <ol
-        aria-label={`Cards in ${list.title}`}
-        className="flex min-h-1 flex-col gap-2 overflow-y-auto px-2 py-1"
+      <SortableContext
+        items={visibleCards.map((card) => card.id)}
+        strategy={verticalListSortingStrategy}
       >
-        {visibleCards.map((card) => (
-          <li key={card.id}>
-            <CardTile card={card} now={now} />
-          </li>
-        ))}
-      </ol>
+        <ol
+          aria-label={`Cards in ${list.title}`}
+          className="flex min-h-1 flex-col gap-2 overflow-y-auto px-2 py-1"
+        >
+          {visibleCards.map((card) => (
+            <SortableCard key={card.id} card={card} listId={list.id} now={now} canEdit={editable} />
+          ))}
+        </ol>
+      </SortableContext>
       {filtered && visibleCards.length === 0 && total > 0 && (
         <p className="px-3 py-2 text-xs text-slate-500 dark:text-slate-400">
           No cards match the filters.
@@ -121,6 +193,7 @@ export const ListColumn = memo(function ListColumn({
             placeholder="Enter a title for this card…"
             maxLength={300}
             multiline
+            openSignal={composerSignal}
             onSubmit={(title) => createCard.mutate({ listId: list.id, title, tempId: tempId() })}
           />
         </div>

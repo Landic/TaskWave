@@ -14,6 +14,8 @@ interface ComposerProps {
   multiline?: boolean;
   onSubmit: (text: string) => void;
   className?: string;
+  /** Opens the composer from outside whenever the number changes (the mobile "+" button) */
+  openSignal?: number;
 }
 
 /** "+ Add card" / "+ Add list": stays open after adding so several items go in quickly. */
@@ -26,16 +28,24 @@ export function Composer({
   multiline = false,
   onSubmit,
   className,
+  openSignal = 0,
 }: ComposerProps) {
   const [open, setOpen] = useState(false);
+  const [seenSignal, setSeenSignal] = useState(openSignal);
+  if (openSignal !== seenSignal) {
+    setSeenSignal(openSignal);
+    setOpen(true);
+  }
   const [text, setText] = useState('');
   const fieldRef = useRef<HTMLTextAreaElement & HTMLInputElement>(null);
   const openButtonRef = useRef<HTMLButtonElement>(null);
 
   // The composer opens on the user's click, so moving focus into it is expected
   useEffect(() => {
-    if (open) fieldRef.current?.focus();
-  }, [open]);
+    if (!open) return;
+    fieldRef.current?.focus();
+    fieldRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [open, seenSignal]);
 
   const close = () => {
     setOpen(false);

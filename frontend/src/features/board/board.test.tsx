@@ -208,21 +208,68 @@ describe('board view', () => {
     renderRoutes(routes, `/boards/${boardId}?priority=high,critical`);
 
     const todo = await screen.findByRole('region', { name: 'To do' });
-    expect(screen.getByRole('status')).toHaveTextContent('2 of 4 cards');
+    expect(screen.getByText('2 of 4 cards')).toBeInTheDocument();
     expect(within(todo).getByRole('article', { name: 'Write the spec' })).toBeInTheDocument();
     expect(within(todo).queryByRole('article', { name: 'Pick a font' })).not.toBeInTheDocument();
     expect(within(todo).getByLabelText('1 of 2 cards shown')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Remove filter: Critical priority' }));
-    expect(screen.getByRole('status')).toHaveTextContent('1 of 4 cards');
+    expect(screen.getByText('1 of 4 cards')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /^Due/ }));
     await user.click(screen.getByRole('checkbox', { name: 'No due date' }));
     // Due AND priority: no card is high priority without a due date
-    expect(screen.getByRole('status')).toHaveTextContent('0 of 4 cards');
+    expect(screen.getByText('0 of 4 cards')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Clear all' }));
     expect(within(todo).getByRole('article', { name: 'Pick a font' })).toBeInTheDocument();
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByText(/of 4 cards/)).not.toBeInTheDocument();
+  });
+
+  it('shows list tabs and a "+ Card" button for small screens', async () => {
+    const user = userEvent.setup();
+    useBoardApi(makeBoardDetail(makeBoard(), { lists: sampleLists() }));
+    renderRoutes(routes, `/boards/${boardId}`);
+
+    const tabs = await screen.findByRole('navigation', { name: 'Lists' });
+    expect(within(tabs).getByRole('button', { name: 'To do · 2' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Add card to To do' }));
+    expect(screen.getByRole('textbox', { name: 'New card title in To do' })).toHaveFocus();
+
+    await user.click(within(tabs).getByRole('button', { name: 'In progress · 2' }));
+    expect(within(tabs).getByRole('button', { name: 'In progress · 2' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    await user.click(screen.getByRole('button', { name: 'Add card to In progress' }));
+    expect(
+      screen.getByRole('textbox', { name: 'New card title in In progress' }),
+    ).toBeInTheDocument();
+  });
+
+  it('lets members drag cards and lists but not viewers', async () => {
+    useBoardApi(makeBoardDetail(makeBoard(), { lists: sampleLists() }));
+    const { unmount } = renderRoutes(routes, `/boards/${boardId}`);
+    const todo = await screen.findByRole('region', { name: 'To do' });
+    const spec = within(todo).getByRole('article', { name: 'Write the spec' });
+    expect(spec.parentElement).toHaveAttribute('aria-roledescription', 'sortable');
+    expect(within(todo).getByRole('button', { name: 'Move list: To do' })).toBeInTheDocument();
+    unmount();
+
+    useBoardApi(
+      makeBoardDetail(makeBoard({ my_role: 'viewer', can_manage: false }), {
+        lists: sampleLists(),
+      }),
+    );
+    renderRoutes(routes, `/boards/${boardId}`);
+    const readOnly = await screen.findByRole('region', { name: 'To do' });
+    const card = within(readOnly).getByRole('article', { name: 'Write the spec' });
+    expect(card.parentElement).not.toHaveAttribute('aria-roledescription');
+    expect(screen.queryByRole('button', { name: /Move list/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Add card to/ })).not.toBeInTheDocument();
   });
 });
