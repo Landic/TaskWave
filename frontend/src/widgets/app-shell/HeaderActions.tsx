@@ -1,10 +1,21 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Bell, FolderPlus, LayoutGrid, LogOut, Monitor, Moon, Plus, Sun } from 'lucide-react';
+import {
+  Bell,
+  FolderPlus,
+  LayoutGrid,
+  LogOut,
+  Monitor,
+  Moon,
+  Plus,
+  Sun,
+  UserRound,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { logout } from '@/features/auth/session';
 import { useCurrentUser } from '@/features/auth/sessionStore';
+import { useCreateDialogs } from '@/features/workspaces/createDialogStore';
 import { useResolvedTheme, useThemeStore, type ThemePreference } from '@/shared/lib/theme';
 import { Avatar } from '@/shared/ui/Avatar';
 import { Button } from '@/shared/ui/Button';
@@ -13,22 +24,19 @@ import { EmptyState } from '@/shared/ui/EmptyState';
 import { IconButton } from '@/shared/ui/IconButton';
 import { Popover } from '@/shared/ui/Popover';
 
-export function CreateMenu() {
-  // Board and workspace creation are wired up together with the workspaces feature
+export function CreateMenu({ workspaceId }: { workspaceId?: string }) {
+  const openBoard = useCreateDialogs((state) => state.openBoard);
+  const openWorkspace = useCreateDialogs((state) => state.openWorkspace);
   const items: MenuEntry[] = [
     {
       label: 'Board',
       icon: <LayoutGrid className="size-4" />,
-      onSelect: () => undefined,
-      disabled: true,
-      hint: 'Soon',
+      onSelect: () => openBoard(workspaceId),
     },
     {
       label: 'Workspace',
       icon: <FolderPlus className="size-4" />,
-      onSelect: () => undefined,
-      disabled: true,
-      hint: 'Soon',
+      onSelect: openWorkspace,
     },
   ];
   return (
@@ -122,6 +130,12 @@ export function UserMenu() {
   };
 
   const items: MenuEntry[] = [
+    {
+      label: 'Profile',
+      icon: <UserRound className="size-4" />,
+      onSelect: () => navigate('/settings/profile'),
+    },
+    { kind: 'separator' },
     { kind: 'heading', label: 'Theme' },
     ...THEME_OPTIONS.map((option): MenuEntry => ({
       kind: 'radio',

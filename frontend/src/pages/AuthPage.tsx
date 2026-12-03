@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { LoginForm } from '@/features/auth/LoginForm';
 import { RegisterForm } from '@/features/auth/RegisterForm';
 import { PASSWORD_MIN_LENGTH } from '@/features/auth/schemas';
+import { InviteLinkButton } from '@/features/workspaces/InviteLinkDialog';
 import { Logo } from '@/shared/ui/Logo';
 import { Tabs } from '@/shared/ui/Tabs';
 
@@ -109,6 +110,16 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
               <p className="text-slate-600 dark:text-slate-400">{copy.subtitle}</p>
             </div>
             {mode === 'login' ? <LoginForm /> : <RegisterForm />}
+            {mode === 'login' && (
+              <div className="flex flex-col gap-4">
+                <div className="flex items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
+                  <span className="h-px flex-1 bg-slate-200 dark:bg-ink-700" />
+                  or
+                  <span className="h-px flex-1 bg-slate-200 dark:bg-ink-700" />
+                </div>
+                <InviteLinkButton />
+              </div>
+            )}
             <p className="text-sm text-slate-600 dark:text-slate-400">
               {mode === 'login' ? (
                 <>

@@ -2,6 +2,8 @@ import { Menu } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 
+import { CreateDialogs } from '@/features/workspaces/CreateDialogs';
+import { WorkspaceSwitcher } from '@/features/workspaces/WorkspaceSwitcher';
 import { Drawer } from '@/shared/ui/Drawer';
 import { IconButton } from '@/shared/ui/IconButton';
 import { Logo } from '@/shared/ui/Logo';
@@ -18,10 +20,12 @@ interface AppShellProps {
   sidebar?: ReactNode;
   /** Page content; defaults to the nested route */
   children?: ReactNode;
+  /** Current workspace: preselected in "Create board" */
+  workspaceId?: string;
 }
 
 /** Layout of signed-in pages: header (mockup pages 2–3), optional sidebar and content. */
-export function AppShell({ sidebar, children }: AppShellProps) {
+export function AppShell({ sidebar, children, workspaceId }: AppShellProps) {
   const { pathname } = useLocation();
   // The drawer belongs to the page it was opened on: navigating closes it
   const [drawerPath, setDrawerPath] = useState<string | null>(null);
@@ -48,7 +52,8 @@ export function AppShell({ sidebar, children }: AppShellProps) {
           <Link to="/" aria-label="TaskWave home" className="rounded-lg">
             <Logo textClassName="hidden sm:inline" />
           </Link>
-          <CreateMenu />
+          {workspaceId && <WorkspaceSwitcher workspaceId={workspaceId} />}
+          <CreateMenu workspaceId={workspaceId} />
           <div className="flex flex-1 items-center justify-end gap-1 sm:gap-2">
             <HeaderSearch />
             <ThemeToggle />
@@ -64,11 +69,12 @@ export function AppShell({ sidebar, children }: AppShellProps) {
             {sidebar}
           </aside>
         )}
-        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 outline-none">
+        <main id="main-content" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
           {children ?? <Outlet />}
         </main>
       </div>
 
+      <CreateDialogs />
       {sidebar && (
         <Drawer open={drawerOpen} onClose={() => setDrawerPath(null)} label="Navigation">
           {sidebar}

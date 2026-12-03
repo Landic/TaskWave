@@ -16,18 +16,21 @@ export const loginSchema = z.object({
   remember_me: z.boolean(),
 });
 
+/** A new password (sign-up, password change). */
+export const newPassword = z
+  .string()
+  .min(PASSWORD_MIN_LENGTH, `Password must be at least ${PASSWORD_MIN_LENGTH} characters long`)
+  .refine((value) => new TextEncoder().encode(value).length <= PASSWORD_MAX_BYTES, {
+    message: 'Password is too long',
+  })
+  .refine((value) => /\p{L}/u.test(value) && /\d/.test(value), {
+    message: 'Password must contain at least one letter and one digit',
+  });
+
 export const registerSchema = z.object({
   name: z.string().trim().min(1, 'Enter your name').max(100, 'Name must be at most 100 characters'),
   email,
-  password: z
-    .string()
-    .min(PASSWORD_MIN_LENGTH, `Password must be at least ${PASSWORD_MIN_LENGTH} characters long`)
-    .refine((value) => new TextEncoder().encode(value).length <= PASSWORD_MAX_BYTES, {
-      message: 'Password is too long',
-    })
-    .refine((value) => /\p{L}/u.test(value) && /\d/.test(value), {
-      message: 'Password must contain at least one letter and one digit',
-    }),
+  password: newPassword,
   remember_me: z.boolean(),
 });
 
