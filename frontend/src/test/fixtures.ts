@@ -67,6 +67,7 @@ export function makeBoard(overrides: Partial<Board> = {}): Board {
     my_role: 'owner',
     is_favorite: false,
     can_manage: true,
+    cards_count: 0,
     ...overrides,
   };
 }

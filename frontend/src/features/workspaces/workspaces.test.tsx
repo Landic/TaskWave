@@ -61,7 +61,7 @@ describe('home page', () => {
     useWorkspaceApi(
       [teamWorkspace, viewerWorkspace, personalWorkspace],
       [
-        makeBoard({ is_favorite: true }),
+        makeBoard({ is_favorite: true, cards_count: 12 }),
         makeBoard({ id: 'b-2', title: 'Design', is_public: true }),
         makeBoard({ id: 'b-3', title: 'Old board', is_archived: true }),
         makeBoard({
@@ -83,6 +83,8 @@ describe('home page', () => {
 
     const team = screen.getByRole('region', { name: 'Diploma Team' });
     expect(within(team).getByText(/3 members/)).toBeInTheDocument();
+    expect(await within(team).findByText('Private · 12 cards')).toBeInTheDocument();
+    expect(within(team).getByText('Public · 0 cards')).toBeInTheDocument();
     expect(await within(team).findByRole('link', { name: /Design/ })).toBeInTheDocument();
     expect(within(team).getByRole('button', { name: 'Create board' })).toBeInTheDocument();
     expect(

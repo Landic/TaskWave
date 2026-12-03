@@ -14,8 +14,22 @@ from enum import StrEnum
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import NotFoundError, PermissionDeniedError, UnauthorizedError
-from app.models import Board, BoardMember, Role, User, Workspace, WorkspaceMember
+from app.core.errors import (
+    ConflictError,
+    NotFoundError,
+    PermissionDeniedError,
+    UnauthorizedError,
+)
+from app.models import (
+    Board,
+    BoardList,
+    BoardMember,
+    Card,
+    Role,
+    User,
+    Workspace,
+    WorkspaceMember,
+)
 
 
 class WorkspaceAction(StrEnum):
@@ -194,18 +208,84 @@ async def get_workspace_access(
     return WorkspaceAccess(workspace, role)
 
 
-async def get_board_access(
-    db: AsyncSession, board_id: uuid.UUID, user: User | None, action: BoardAction
+# Changing the content of an archived board is refused until it is restored
+_CONTENT_ACTIONS = frozenset(
+    {
+        BoardAction.EDIT_CONTENT,
+        BoardAction.COMMENT,
+        BoardAction.EDIT_OWN_COMMENT,
+        BoardAction.MODERATE,
+    }
+)
+
+
+def board_archived() -> ConflictError:
+    return ConflictError("The board is archived; restore it to make changes", code="board_archived")
+
+
+async def _board_access(
+    db: AsyncSession,
+    board: Board | None,
+    user: User | None,
+    action: BoardAction,
+    not_found: NotFoundError,
 ) -> BoardAccess:
-    board = await db.get(Board, board_id)
     if board is None:
-        raise board_not_found()
+        raise not_found
     role = await board_role(db, board, user.id if user else None)
     if role is None:
-        raise board_not_found()
+        raise not_found
     access = BoardAccess(board, role, user)
     if not can_board(role, action, is_creator=access.is_creator):
         if user is None:
             raise UnauthorizedError()
         raise PermissionDeniedError()
+    if action in _CONTENT_ACTIONS and board.is_archived:
+        raise board_archived()
     return access
+
+
+async def get_board_access(
+    db: AsyncSession, board_id: uuid.UUID, user: User | None, action: BoardAction
+) -> BoardAccess:
+    return await _board_access(db, await db.get(Board, board_id), user, action, board_not_found())
+
+
+@dataclass(frozen=True, slots=True)
+class ListAccess:
+    list: BoardList
+    board: BoardAccess
+
+
+@dataclass(frozen=True, slots=True)
+class CardAccess:
+    card: Card
+    board: BoardAccess
+
+
+def list_not_found() -> NotFoundError:
+    return NotFoundError("List not found", code="list_not_found")
+
+
+def card_not_found() -> NotFoundError:
+    return NotFoundError("Card not found", code="card_not_found")
+
+
+async def get_list_access(
+    db: AsyncSession, list_id: uuid.UUID, user: User | None, action: BoardAction
+) -> ListAccess:
+    board_list = await db.get(BoardList, list_id)
+    if board_list is None:
+        raise list_not_found()
+    board = await db.get(Board, board_list.board_id)
+    return ListAccess(board_list, await _board_access(db, board, user, action, list_not_found()))
+
+
+async def get_card_access(
+    db: AsyncSession, card_id: uuid.UUID, user: User | None, action: BoardAction
+) -> CardAccess:
+    card = await db.get(Card, card_id)
+    if card is None:
+        raise card_not_found()
+    board = await db.get(Board, card.board_id)
+    return CardAccess(card, await _board_access(db, board, user, action, card_not_found()))

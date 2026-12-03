@@ -19,6 +19,9 @@ PUBLIC_ROUTES = {
     ("GET", "/api/v1/invitations/{token}"),
     # Public boards are readable anonymously; private ones answer 404
     ("GET", "/api/v1/boards/{board_id}"),
+    ("GET", "/api/v1/boards/{board_id}/activity"),
+    ("GET", "/api/v1/cards/{card_id}"),
+    ("GET", "/api/v1/cards/{card_id}/activity"),
 }
 
 

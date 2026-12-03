@@ -4,14 +4,32 @@ import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from sqlalchemy import ColumnElement, delete, or_, select
+from sqlalchemy import ColumnElement, delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.errors import AppError, ConflictError, NotFoundError, PermissionDeniedError
-from app.models import Board, BoardFavorite, BoardMember, Role, User, Workspace, WorkspaceMember
-from app.schemas.board import BoardCreate, BoardMemberOut, BoardOut, BoardUpdate
+from app.models import (
+    Board,
+    BoardFavorite,
+    BoardList,
+    BoardMember,
+    Card,
+    Role,
+    User,
+    Workspace,
+    WorkspaceMember,
+)
+from app.schemas.board import (
+    BoardCreate,
+    BoardDetail,
+    BoardMemberOut,
+    BoardOut,
+    BoardPerson,
+    BoardUpdate,
+)
+from app.schemas.card import ArchivedCard, ArchivedItems, CardPreview, ListWithCards
 from app.schemas.workspace import UserPublic
 from app.services.authz import (
     BoardAccess,
@@ -22,6 +40,8 @@ from app.services.authz import (
     can_board,
     load_workspace,
 )
+from app.services.cards import card_preview
+from app.services.lists import list_out
 
 
 async def _favorite_ids(
@@ -38,7 +58,12 @@ async def _favorite_ids(
 
 
 def _to_out(
-    board: Board, workspace_name: str, role: Role, user: User | None, is_favorite: bool
+    board: Board,
+    workspace_name: str,
+    role: Role,
+    user: User | None,
+    is_favorite: bool,
+    cards_count: int = 0,
 ) -> BoardOut:
     is_creator = user is not None and board.created_by == user.id
     return BoardOut(
@@ -57,18 +82,38 @@ def _to_out(
         my_role=role,
         is_favorite=is_favorite,
         can_manage=user is not None and can_board(role, BoardAction.MANAGE, is_creator=is_creator),
+        cards_count=cards_count,
     )
+
+
+async def _cards_counts(db: AsyncSession, board_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, int]:
+    """Cards shown on each board: not archived and in a list that is not archived."""
+    if not board_ids:
+        return {}
+    rows = await db.execute(
+        select(Card.board_id, func.count())
+        .join(BoardList, BoardList.id == Card.list_id)
+        .where(
+            Card.board_id.in_(board_ids),
+            Card.is_archived.is_(False),
+            BoardList.is_archived.is_(False),
+        )
+        .group_by(Card.board_id)
+    )
+    return {board_id: count for board_id, count in rows}
 
 
 async def _many_to_out(
     db: AsyncSession, user: User | None, rows: Sequence[tuple[Board, str]]
 ) -> list[BoardOut]:
-    """Serializes boards with roles and favorite flags in a fixed number of queries."""
+    """Serializes boards with roles, favorite flags and card counts in a fixed number of queries."""
     boards = [board for board, _ in rows]
     roles = await board_roles_for(db, user.id if user else None, boards)
-    favorites = await _favorite_ids(db, user, [board.id for board in boards])
+    board_ids = [board.id for board in boards]
+    favorites = await _favorite_ids(db, user, board_ids)
+    counts = await _cards_counts(db, board_ids)
     return [
-        _to_out(board, name, roles[board.id], user, board.id in favorites)
+        _to_out(board, name, roles[board.id], user, board.id in favorites, counts.get(board.id, 0))
         for board, name in rows
         if board.id in roles
     ]
@@ -77,8 +122,86 @@ async def _many_to_out(
 async def board_out(db: AsyncSession, access: BoardAccess) -> BoardOut:
     workspace = await load_workspace(db, access.board.workspace_id)
     favorites = await _favorite_ids(db, access.user, [access.board.id])
+    counts = await _cards_counts(db, [access.board.id])
     return _to_out(
-        access.board, workspace.name, access.role, access.user, access.board.id in favorites
+        access.board,
+        workspace.name,
+        access.role,
+        access.user,
+        access.board.id in favorites,
+        counts.get(access.board.id, 0),
+    )
+
+
+async def board_people(db: AsyncSession, board: Board) -> list[BoardPerson]:
+    """Everyone with access: workspace members and board members (strongest role wins)."""
+    people: dict[uuid.UUID, BoardPerson] = {}
+    workspace_rows = await db.execute(
+        select(User, WorkspaceMember.role)
+        .join(WorkspaceMember, WorkspaceMember.user_id == User.id)
+        .where(WorkspaceMember.workspace_id == board.workspace_id)
+    )
+    board_rows = await db.execute(
+        select(User, BoardMember.role)
+        .join(BoardMember, BoardMember.user_id == User.id)
+        .where(BoardMember.board_id == board.id)
+    )
+    for person, role in [*workspace_rows, *board_rows]:
+        current = people.get(person.id)
+        if current is None or role.rank > current.role.rank:
+            people[person.id] = BoardPerson(user=UserPublic.model_validate(person), role=role)
+    return sorted(people.values(), key=lambda p: (-p.role.rank, p.user.name.lower()))
+
+
+async def board_detail(db: AsyncSession, access: BoardAccess) -> BoardDetail:
+    """The board with its lists, cards and people in a fixed number of queries."""
+    board = access.board
+    lists = list(
+        await db.scalars(
+            select(BoardList)
+            .where(BoardList.board_id == board.id, BoardList.is_archived.is_(False))
+            .order_by(BoardList.position, BoardList.id)
+        )
+    )
+    cards = await db.scalars(
+        select(Card)
+        .where(Card.board_id == board.id, Card.is_archived.is_(False))
+        .order_by(Card.position, Card.id)
+    )
+    by_list: dict[uuid.UUID, list[CardPreview]] = {item.id: [] for item in lists}
+    for card in cards:
+        if card.list_id in by_list:
+            by_list[card.list_id].append(card_preview(card))
+    summary = await board_out(db, access)
+    return BoardDetail(
+        **summary.model_dump(),
+        lists=[
+            ListWithCards(**list_out(item).model_dump(), cards=by_list[item.id]) for item in lists
+        ],
+        members=await board_people(db, board),
+    )
+
+
+async def archived_items(db: AsyncSession, access: BoardAccess) -> ArchivedItems:
+    """Archived lists and archived cards of the board, most recently archived first."""
+    board_id = access.board.id
+    lists = await db.scalars(
+        select(BoardList)
+        .where(BoardList.board_id == board_id, BoardList.is_archived.is_(True))
+        .order_by(BoardList.position)
+    )
+    cards = await db.execute(
+        select(Card, BoardList.title)
+        .join(BoardList, BoardList.id == Card.list_id)
+        .where(Card.board_id == board_id, Card.is_archived.is_(True))
+        .order_by(Card.archived_at.desc(), Card.id)
+    )
+    return ArchivedItems(
+        lists=[list_out(item) for item in lists],
+        cards=[
+            ArchivedCard(**card_preview(card).model_dump(), list_title=title)
+            for card, title in cards
+        ],
     )
 
 

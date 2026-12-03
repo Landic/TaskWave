@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from app.models import Role
 from app.models.board import DEFAULT_BOARD_BACKGROUND
+from app.schemas.card import ListWithCards
 from app.schemas.user import Email
 from app.schemas.workspace import UserPublic
 
@@ -53,6 +54,7 @@ class BoardOut(BaseModel):
     my_role: Role = Field(description="Effective role; viewer for signed-out visitors")
     is_favorite: bool
     can_manage: bool = Field(description="Whether the current user may change board settings")
+    cards_count: int = Field(description="Cards that are not archived (in lists not archived)")
 
 
 class BoardMemberOut(BaseModel):
@@ -68,3 +70,15 @@ class BoardMemberAdd(BaseModel):
 
 class BoardMemberRoleUpdate(BaseModel):
     role: Role
+
+
+class BoardPerson(BaseModel):
+    """Someone with access to the board: workspace members and board members."""
+
+    user: UserPublic
+    role: Role
+
+
+class BoardDetail(BoardOut):
+    lists: list[ListWithCards] = Field(description="Lists and cards that are not archived")
+    members: list[BoardPerson]

@@ -8,9 +8,12 @@ from datetime import UTC, datetime
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.core.events import client_mutation_id_var
+
 request_id_var: ContextVar[str] = ContextVar("request_id", default="-")
 
 REQUEST_ID_HEADER = "x-request-id"
+CLIENT_MUTATION_ID_HEADER = "x-client-mutation-id"
 
 
 class _RequestIdFilter(logging.Filter):
@@ -48,7 +51,10 @@ def setup_logging(level: str, *, json_format: bool) -> None:
 
 
 class RequestIdMiddleware:
-    """Takes X-Request-ID from the request (or generates one) and returns it in the response."""
+    """Takes X-Request-ID from the request (or generates one) and returns it in the response.
+
+    Also remembers X-Client-Mutation-Id for domain events of the request.
+    """
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -58,9 +64,14 @@ class RequestIdMiddleware:
             await self.app(scope, receive, send)
             return
 
-        incoming = dict(scope.get("headers") or []).get(REQUEST_ID_HEADER.encode())
+        headers = dict(scope.get("headers") or [])
+        incoming = headers.get(REQUEST_ID_HEADER.encode())
         request_id = incoming.decode()[:64] if incoming else uuid.uuid4().hex
         token = request_id_var.set(request_id)
+        mutation_id = headers.get(CLIENT_MUTATION_ID_HEADER.encode())
+        mutation_token = client_mutation_id_var.set(
+            mutation_id.decode(errors="replace")[:64] if mutation_id else None
+        )
 
         async def send_with_id(message: Message) -> None:
             if message["type"] == "http.response.start":
@@ -73,3 +84,4 @@ class RequestIdMiddleware:
             await self.app(scope, receive, send_with_id)
         finally:
             request_id_var.reset(token)
+            client_mutation_id_var.reset(mutation_token)

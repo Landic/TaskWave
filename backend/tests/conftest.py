@@ -7,7 +7,7 @@ Tests run against real PostgreSQL and Redis (see docker compose):
 """
 
 import os
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Iterator, Sequence
 
 # Environment settings must be set before the application is imported.
 os.environ["APP_ENV"] = "test"
@@ -31,6 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engin
 from sqlalchemy.pool import NullPool
 
 from app.core.db import get_db
+from app.core.events import DomainEvent, publish_committed, set_publisher
 from app.core.redis import get_redis
 from app.main import create_app
 
@@ -104,6 +105,7 @@ def app(db: AsyncSession, redis: Redis) -> FastAPI:
 
     async def _get_db() -> AsyncIterator[AsyncSession]:
         yield db
+        await publish_committed(db)
 
     application.dependency_overrides[get_db] = _get_db
     application.dependency_overrides[get_redis] = lambda: redis
@@ -129,3 +131,16 @@ async def make_client(app: FastAPI) -> AsyncIterator[Callable[[], AsyncClient]]:
     yield factory
     for ac in clients:
         await ac.aclose()
+
+
+@pytest.fixture
+def published() -> Iterator[list[DomainEvent]]:
+    """Domain events handed to the publisher during the test."""
+    events: list[DomainEvent] = []
+
+    async def record(batch: Sequence[DomainEvent]) -> None:
+        events.extend(batch)
+
+    set_publisher(record)
+    yield events
+    set_publisher(None)

@@ -10,7 +10,14 @@ from app.core.errors import UnauthorizedError
 from app.core.security import decode_access_token
 from app.models import User
 from app.services import authz
-from app.services.authz import BoardAccess, BoardAction, WorkspaceAccess, WorkspaceAction
+from app.services.authz import (
+    BoardAccess,
+    BoardAction,
+    CardAccess,
+    ListAccess,
+    WorkspaceAccess,
+    WorkspaceAction,
+)
 
 _bearer = HTTPBearer(auto_error=False, description="Access token from /auth/login")
 
@@ -73,5 +80,31 @@ def require_board(action: BoardAction, *, allow_anonymous: bool = False) -> Any:
 
     async def dependency(board_id: uuid.UUID, user: CurrentUser, db: DbSession) -> BoardAccess:
         return await authz.get_board_access(db, board_id, user, action)
+
+    return Depends(dependency)
+
+
+def require_list(action: BoardAction) -> Any:
+    """Dependency: the list from the `list_id` path parameter, if the action is allowed."""
+
+    async def dependency(list_id: uuid.UUID, user: CurrentUser, db: DbSession) -> ListAccess:
+        return await authz.get_list_access(db, list_id, user, action)
+
+    return Depends(dependency)
+
+
+def require_card(action: BoardAction, *, allow_anonymous: bool = False) -> Any:
+    """Dependency: the card from the `card_id` path parameter, if the action is allowed."""
+    if allow_anonymous:
+
+        async def public_dependency(
+            card_id: uuid.UUID, user: OptionalUser, db: DbSession
+        ) -> CardAccess:
+            return await authz.get_card_access(db, card_id, user, action)
+
+        return Depends(public_dependency)
+
+    async def dependency(card_id: uuid.UUID, user: CurrentUser, db: DbSession) -> CardAccess:
+        return await authz.get_card_access(db, card_id, user, action)
 
     return Depends(dependency)

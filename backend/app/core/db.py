@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import (
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from app.core.config import get_settings
+from app.core.events import publish_committed
 
 NAMING_CONVENTION = {
     "ix": "ix_%(column_0_label)s",
@@ -45,6 +46,10 @@ SessionLocal = async_sessionmaker(engine, expire_on_commit=False)
 
 
 async def get_db() -> AsyncIterator[AsyncSession]:
-    """FastAPI dependency: one session per request. The service layer commits."""
+    """FastAPI dependency: one session per request. The service layer commits.
+
+    Domain events of committed transactions are published when the request is done.
+    """
     async with SessionLocal() as session:
         yield session
+        await publish_committed(session)

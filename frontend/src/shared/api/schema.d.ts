@@ -297,7 +297,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Board (public boards are readable without signing in) */
+        /** Board with lists, cards and people (public boards are readable without signing in) */
         get: operations["get_board_api_v1_boards__board_id__get"];
         put?: never;
         post?: never;
@@ -307,6 +307,57 @@ export interface paths {
         head?: never;
         /** Update settings, visibility, archive or restore */
         patch: operations["update_board_api_v1_boards__board_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/boards/{board_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Archived lists and cards of the board */
+        get: operations["get_archive_api_v1_boards__board_id__archive_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/boards/{board_id}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Board history, newest first (cursor pagination) */
+        get: operations["get_board_activity_api_v1_boards__board_id__activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/boards/{board_id}/lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a list (at the end unless a neighbor is given) */
+        post: operations["create_list_api_v1_boards__board_id__lists_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/boards/{board_id}/favorite": {
@@ -363,6 +414,94 @@ export interface paths {
         patch: operations["change_member_role_api_v1_boards__board_id__members__user_id__patch"];
         trace?: never;
     };
+    "/api/v1/lists/{list_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a list with its cards */
+        delete: operations["delete_list_api_v1_lists__list_id__delete"];
+        options?: never;
+        head?: never;
+        /** Rename, set the WIP limit, archive or restore, move (before_id / after_id) */
+        patch: operations["update_list_api_v1_lists__list_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/lists/{list_id}/cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a card (at the end of the list unless a neighbor is given) */
+        post: operations["create_card_api_v1_lists__list_id__cards_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cards/{card_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Card (cards of public boards are readable without signing in) */
+        get: operations["get_card_api_v1_cards__card_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete a card */
+        delete: operations["delete_card_api_v1_cards__card_id__delete"];
+        options?: never;
+        head?: never;
+        /** Edit fields, archive or restore (null clears due_date, priority, cover_color) */
+        patch: operations["update_card_api_v1_cards__card_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/cards/{card_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move within the list or to another list of the board (before_id / after_id) */
+        post: operations["move_card_api_v1_cards__card_id__move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cards/{card_id}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Card history, newest first (cursor pagination) */
+        get: operations["get_card_activity_api_v1_cards__card_id__activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/invitations/{token}": {
         parameters: {
             query?: never;
@@ -404,6 +543,84 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActivityOut */
+        ActivityOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Board Id
+             * Format: uuid
+             */
+            board_id: string;
+            /** Card Id */
+            card_id: string | null;
+            /**
+             * Action
+             * @description e.g. "card.moved", "list.created"
+             */
+            action: string;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+            /** @description null when the account was deleted */
+            user: components["schemas"]["UserPublic"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** ActivityPage */
+        ActivityPage: {
+            /** Items */
+            items: components["schemas"]["ActivityOut"][];
+            /**
+             * Next Cursor
+             * @description Pass as `cursor` for the next page
+             */
+            next_cursor: string | null;
+        };
+        /** ArchivedCard */
+        ArchivedCard: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * List Id
+             * Format: uuid
+             */
+            list_id: string;
+            /** Title */
+            title: string;
+            /** Position */
+            position: number;
+            /** Due Date */
+            due_date: string | null;
+            priority: components["schemas"]["Priority"] | null;
+            /** Cover Url */
+            cover_url: string | null;
+            /** Cover Color */
+            cover_color: string | null;
+            /** Has Description */
+            has_description: boolean;
+            /** Is Archived */
+            is_archived: boolean;
+            /** List Title */
+            list_title: string;
+        };
+        /** ArchivedItems */
+        ArchivedItems: {
+            /** Lists */
+            lists: components["schemas"]["ListOut"][];
+            /** Cards */
+            cards: components["schemas"]["ArchivedCard"][];
+        };
         /** BoardCreate */
         BoardCreate: {
             /** Title */
@@ -423,6 +640,66 @@ export interface components {
              * @default false
              */
             is_public: boolean;
+        };
+        /** BoardDetail */
+        BoardDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Workspace Id
+             * Format: uuid
+             */
+            workspace_id: string;
+            /** Workspace Name */
+            workspace_name: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /** Background */
+            background: string;
+            /** Is Public */
+            is_public: boolean;
+            /** Is Archived */
+            is_archived: boolean;
+            /** Archived At */
+            archived_at: string | null;
+            /** Created By */
+            created_by: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** @description Effective role; viewer for signed-out visitors */
+            my_role: components["schemas"]["Role"];
+            /** Is Favorite */
+            is_favorite: boolean;
+            /**
+             * Can Manage
+             * @description Whether the current user may change board settings
+             */
+            can_manage: boolean;
+            /**
+             * Cards Count
+             * @description Cards that are not archived (in lists not archived)
+             */
+            cards_count: number;
+            /**
+             * Lists
+             * @description Lists and cards that are not archived
+             */
+            lists: components["schemas"]["ListWithCards"][];
+            /** Members */
+            members: components["schemas"]["BoardPerson"][];
         };
         /** BoardMemberAdd */
         BoardMemberAdd: {
@@ -495,6 +772,19 @@ export interface components {
              * @description Whether the current user may change board settings
              */
             can_manage: boolean;
+            /**
+             * Cards Count
+             * @description Cards that are not archived (in lists not archived)
+             */
+            cards_count: number;
+        };
+        /**
+         * BoardPerson
+         * @description Someone with access to the board: workspace members and board members.
+         */
+        BoardPerson: {
+            user: components["schemas"]["UserPublic"];
+            role: components["schemas"]["Role"];
         };
         /** BoardUpdate */
         BoardUpdate: {
@@ -509,6 +799,157 @@ export interface components {
             /**
              * Is Archived
              * @description Archive or restore the board
+             */
+            is_archived?: boolean | null;
+        };
+        /** CardCreate */
+        CardCreate: {
+            /**
+             * Before Id
+             * @description Place directly before this item
+             */
+            before_id?: string | null;
+            /**
+             * After Id
+             * @description Place directly after this item (wins over before_id)
+             */
+            after_id?: string | null;
+            /** Title */
+            title: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Due Date */
+            due_date?: string | null;
+            priority?: components["schemas"]["Priority"] | null;
+            /** Cover Color */
+            cover_color?: string | null;
+        };
+        /** CardMove */
+        CardMove: {
+            /**
+             * Before Id
+             * @description Place directly before this item
+             */
+            before_id?: string | null;
+            /**
+             * After Id
+             * @description Place directly after this item (wins over before_id)
+             */
+            after_id?: string | null;
+            /**
+             * List Id
+             * Format: uuid
+             * @description Target list on the same board
+             */
+            list_id: string;
+        };
+        /** CardMoveOut */
+        CardMoveOut: {
+            card: components["schemas"]["CardOut"];
+            /**
+             * Renumbered
+             * @description New positions of other cards in the target list when it had to be renumbered
+             */
+            renumbered: components["schemas"]["PositionOut"][];
+        };
+        /** CardOut */
+        CardOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Board Id
+             * Format: uuid
+             */
+            board_id: string;
+            /**
+             * List Id
+             * Format: uuid
+             */
+            list_id: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /** Position */
+            position: number;
+            /** Due Date */
+            due_date: string | null;
+            priority: components["schemas"]["Priority"] | null;
+            /** Cover Url */
+            cover_url: string | null;
+            /** Cover Color */
+            cover_color: string | null;
+            /** Is Archived */
+            is_archived: boolean;
+            /** Archived At */
+            archived_at: string | null;
+            /** Created By */
+            created_by: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * CardPreview
+         * @description A card as shown on the board.
+         */
+        CardPreview: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * List Id
+             * Format: uuid
+             */
+            list_id: string;
+            /** Title */
+            title: string;
+            /** Position */
+            position: number;
+            /** Due Date */
+            due_date: string | null;
+            priority: components["schemas"]["Priority"] | null;
+            /** Cover Url */
+            cover_url: string | null;
+            /** Cover Color */
+            cover_color: string | null;
+            /** Has Description */
+            has_description: boolean;
+            /** Is Archived */
+            is_archived: boolean;
+        };
+        /**
+         * CardUpdate
+         * @description Only the sent fields change. `null` clears due_date, priority and cover_color.
+         */
+        CardUpdate: {
+            /** Title */
+            title?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            priority?: components["schemas"]["Priority"] | null;
+            /** Cover Color */
+            cover_color?: string | null;
+            /**
+             * Is Archived
+             * @description Archive or restore the card
              */
             is_archived?: boolean | null;
         };
@@ -593,6 +1034,100 @@ export interface components {
              */
             expires_at: string;
         };
+        /** ListCreate */
+        ListCreate: {
+            /**
+             * Before Id
+             * @description Place directly before this item
+             */
+            before_id?: string | null;
+            /**
+             * After Id
+             * @description Place directly after this item (wins over before_id)
+             */
+            after_id?: string | null;
+            /** Title */
+            title: string;
+            /** Wip Limit */
+            wip_limit?: number | null;
+        };
+        /** ListOut */
+        ListOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Board Id
+             * Format: uuid
+             */
+            board_id: string;
+            /** Title */
+            title: string;
+            /** Position */
+            position: number;
+            /** Wip Limit */
+            wip_limit: number | null;
+            /** Is Archived */
+            is_archived: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * ListUpdate
+         * @description Only the sent fields change. `wip_limit: null` removes the limit; sending `before_id` or
+         *     `after_id` (even null for "the end") moves the list.
+         */
+        ListUpdate: {
+            /**
+             * Before Id
+             * @description Place directly before this item
+             */
+            before_id?: string | null;
+            /**
+             * After Id
+             * @description Place directly after this item (wins over before_id)
+             */
+            after_id?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Wip Limit */
+            wip_limit?: number | null;
+            /** Is Archived */
+            is_archived?: boolean | null;
+        };
+        /** ListWithCards */
+        ListWithCards: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Board Id
+             * Format: uuid
+             */
+            board_id: string;
+            /** Title */
+            title: string;
+            /** Position */
+            position: number;
+            /** Wip Limit */
+            wip_limit: number | null;
+            /** Is Archived */
+            is_archived: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Cards */
+            cards: components["schemas"]["CardPreview"][];
+        };
         /** LoginRequest */
         LoginRequest: {
             /**
@@ -652,6 +1187,21 @@ export interface components {
             /** New Password */
             new_password: string;
         };
+        /** PositionOut */
+        PositionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Position */
+            position: number;
+        };
+        /**
+         * Priority
+         * @enum {string}
+         */
+        Priority: "low" | "medium" | "high" | "critical";
         /** RegisterRequest */
         RegisterRequest: {
             /**
@@ -1540,7 +2090,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BoardOut"];
+                    "application/json": components["schemas"]["BoardDetail"];
                 };
             };
             /** @description Validation Error */
@@ -1605,6 +2155,106 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BoardOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_archive_api_v1_boards__board_id__archive_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                board_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchivedItems"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_board_activity_api_v1_boards__board_id__activity_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                board_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_list_api_v1_boards__board_id__lists_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                board_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOut"];
                 };
             };
             /** @description Validation Error */
@@ -1795,6 +2445,269 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BoardMemberOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_list_api_v1_lists__list_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_list_api_v1_lists__list_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_card_api_v1_lists__list_id__cards_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_card_api_v1_cards__card_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_card_api_v1_cards__card_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_card_api_v1_cards__card_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_card_api_v1_cards__card_id__move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardMove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardMoveOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_card_activity_api_v1_cards__card_id__activity_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityPage"];
                 };
             };
             /** @description Validation Error */

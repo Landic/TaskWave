@@ -13,6 +13,10 @@ interface BoardTileProps {
   showWorkspace?: boolean;
 }
 
+function cardsLabel(count: number): string {
+  return `${count} ${count === 1 ? 'card' : 'cards'}`;
+}
+
 export function BoardTile({ board, showWorkspace = false }: BoardTileProps) {
   const toggle = useToggleFavorite();
   const VisibilityIcon = board.is_public ? Globe : Lock;
@@ -31,7 +35,7 @@ export function BoardTile({ board, showWorkspace = false }: BoardTileProps) {
           ) : (
             <>
               <VisibilityIcon className="size-3.5" aria-hidden="true" />
-              {board.is_public ? 'Public' : 'Private'}
+              {board.is_public ? 'Public' : 'Private'} · {cardsLabel(board.cards_count)}
             </>
           )}
         </span>

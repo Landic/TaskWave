@@ -6,10 +6,11 @@ from dataclasses import dataclass
 from typing import Any
 
 from httpx import AsyncClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import create_access_token, hash_password
-from app.models import Board, Role, User, Workspace
+from app.models import Board, BoardList, Card, Role, User, Workspace
 from app.services import workspaces as workspace_service
 
 DEFAULT_PASSWORD = "Secret123"
@@ -126,3 +127,45 @@ async def create_board(
     await db.flush()
     await db.refresh(board)
     return board
+
+
+async def create_list(
+    db: AsyncSession, board: Board, title: str = "To do", *, position: float | None = None
+) -> BoardList:
+    if position is None:
+        position = 1024.0 * (
+            len(
+                (await db.scalars(select(BoardList.id).where(BoardList.board_id == board.id))).all()
+            )
+            + 1
+        )
+    board_list = BoardList(board_id=board.id, title=title, position=position)
+    db.add(board_list)
+    await db.flush()
+    await db.refresh(board_list)
+    return board_list
+
+
+async def create_card(
+    db: AsyncSession,
+    board_list: BoardList,
+    title: str = "Card",
+    *,
+    position: float | None = None,
+    is_archived: bool = False,
+) -> Card:
+    if position is None:
+        position = 1024.0 * (
+            len((await db.scalars(select(Card.id).where(Card.list_id == board_list.id))).all()) + 1
+        )
+    card = Card(
+        list_id=board_list.id,
+        board_id=board_list.board_id,
+        title=title,
+        position=position,
+        is_archived=is_archived,
+    )
+    db.add(card)
+    await db.flush()
+    await db.refresh(card)
+    return card

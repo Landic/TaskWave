@@ -1,23 +1,29 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Query, Response, status
 
 from app.api.deps import CurrentUser, DbSession, require_board
+from app.schemas.activity import ActivityPage
 from app.schemas.board import (
+    BoardDetail,
     BoardMemberAdd,
     BoardMemberOut,
     BoardMemberRoleUpdate,
     BoardOut,
     BoardUpdate,
 )
+from app.schemas.card import ArchivedItems, ListCreate, ListOut
+from app.services import activity as activity_service
 from app.services import boards as board_service
+from app.services import lists as list_service
 from app.services.authz import BoardAccess, BoardAction
 
 router = APIRouter(prefix="/boards", tags=["boards"])
 
 PublicViewer = Annotated[BoardAccess, require_board(BoardAction.VIEW, allow_anonymous=True)]
 Viewer = Annotated[BoardAccess, require_board(BoardAction.VIEW)]
+Editor = Annotated[BoardAccess, require_board(BoardAction.EDIT_CONTENT)]
 Manager = Annotated[BoardAccess, require_board(BoardAction.MANAGE)]
 MemberManager = Annotated[BoardAccess, require_board(BoardAction.MANAGE_MEMBERS)]
 
@@ -39,11 +45,48 @@ async def list_shared(user: CurrentUser, db: DbSession) -> list[BoardOut]:
 
 @router.get(
     "/{board_id}",
-    response_model=BoardOut,
-    summary="Board (public boards are readable without signing in)",
+    response_model=BoardDetail,
+    summary="Board with lists, cards and people (public boards are readable without signing in)",
 )
-async def get_board(access: PublicViewer, db: DbSession) -> BoardOut:
-    return await board_service.board_out(db, access)
+async def get_board(access: PublicViewer, db: DbSession) -> BoardDetail:
+    return await board_service.board_detail(db, access)
+
+
+@router.get(
+    "/{board_id}/archive",
+    response_model=ArchivedItems,
+    summary="Archived lists and cards of the board",
+)
+async def get_archive(access: Viewer, db: DbSession) -> ArchivedItems:
+    return await board_service.archived_items(db, access)
+
+
+@router.get(
+    "/{board_id}/activity",
+    response_model=ActivityPage,
+    summary="Board history, newest first (cursor pagination)",
+)
+async def get_board_activity(
+    access: PublicViewer,
+    db: DbSession,
+    limit: Annotated[int, Query(ge=1, le=activity_service.MAX_PAGE_SIZE)] = (
+        activity_service.DEFAULT_PAGE_SIZE
+    ),
+    cursor: Annotated[str | None, Query(max_length=200)] = None,
+) -> ActivityPage:
+    return await activity_service.board_activity(db, access.board.id, limit=limit, cursor=cursor)
+
+
+@router.post(
+    "/{board_id}/lists",
+    response_model=ListOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create a list (at the end unless a neighbor is given)",
+)
+async def create_list(
+    payload: ListCreate, access: Editor, user: CurrentUser, db: DbSession
+) -> ListOut:
+    return await list_service.create(db, access, user, payload)
 
 
 @router.patch(
