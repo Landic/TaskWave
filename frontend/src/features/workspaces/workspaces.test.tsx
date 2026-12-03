@@ -10,6 +10,7 @@ import type { Board, InvitationPreview, Workspace } from '@/shared/api/types';
 import {
   apiError,
   makeBoard,
+  makeBoardDetail,
   makeMember,
   personalWorkspace,
   signedInRefresh,
@@ -45,7 +46,9 @@ function useWorkspaceApi(workspaces: Workspace[], boards: Board[]) {
     http.get(`${API}/boards/shared`, () => HttpResponse.json([])),
     http.get(`${API}/boards/:id`, ({ params }) => {
       const board = boards.find((b) => b.id === params.id);
-      return board ? HttpResponse.json(board) : apiError(404, 'board_not_found', 'Board not found');
+      return board
+        ? HttpResponse.json(makeBoardDetail(board))
+        : apiError(404, 'board_not_found', 'Board not found');
     }),
   );
 }
@@ -296,12 +299,14 @@ describe('board page', () => {
     server.use(
       http.get(`${API}/boards/:id`, () =>
         HttpResponse.json(
-          makeBoard({
-            title: 'Open roadmap',
-            is_public: true,
-            my_role: 'viewer',
-            can_manage: false,
-          }),
+          makeBoardDetail(
+            makeBoard({
+              title: 'Open roadmap',
+              is_public: true,
+              my_role: 'viewer',
+              can_manage: false,
+            }),
+          ),
         ),
       ),
     );

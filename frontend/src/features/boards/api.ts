@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 
 import { apiRequest } from '@/shared/api/client';
-import type { Board } from '@/shared/api/types';
+import type { Board, BoardDetail } from '@/shared/api/types';
 import { toast } from '@/shared/ui/toast';
 
 export const boardKeys = {
@@ -48,10 +48,11 @@ export function useSharedBoards() {
   });
 }
 
+/** The board with its lists, cards and people. */
 export function useBoard(id: string, enabled = true) {
   return useQuery({
     queryKey: boardKeys.detail(id),
-    queryFn: ({ signal }) => apiRequest<Board>(`/boards/${id}`, { signal }),
+    queryFn: ({ signal }) => apiRequest<BoardDetail>(`/boards/${id}`, { signal }),
     enabled,
   });
 }
@@ -73,7 +74,10 @@ export function useUpdateBoard() {
     mutationFn: ({ id, ...body }: BoardChanges & { id: string }) =>
       apiRequest<Board>(`/boards/${id}`, { method: 'PATCH', body }),
     onSuccess: (board) => {
-      queryClient.setQueryData(boardKeys.detail(board.id), board);
+      // PATCH returns the summary: keep the loaded lists and cards
+      queryClient.setQueryData<BoardDetail>(boardKeys.detail(board.id), (current) =>
+        current ? { ...current, ...board } : current,
+      );
       // Lists refresh in the background: the dialog closes as soon as the board is saved
       void queryClient.invalidateQueries({
         queryKey: boardKeys.all,

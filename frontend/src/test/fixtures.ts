@@ -2,6 +2,9 @@ import { http, HttpResponse } from 'msw';
 
 import type {
   Board,
+  BoardDetail,
+  BoardListWithCards,
+  CardPreview,
   Role,
   TokenResponse,
   User,
@@ -77,5 +80,58 @@ export function makeMember(user: User, role: Role): WorkspaceMember {
     user: { id: user.id, name: user.name, email: user.email, avatar_url: null },
     role,
     joined_at: '2026-12-01T10:00:00Z',
+  };
+}
+
+export function makeBoardDetail(
+  board: Board = makeBoard(),
+  overrides: Partial<BoardDetail> = {},
+): BoardDetail {
+  return {
+    ...board,
+    lists: [],
+    members: [
+      {
+        user: { id: testUser.id, name: testUser.name, email: testUser.email, avatar_url: null },
+        role: board.my_role,
+      },
+    ],
+    ...overrides,
+  };
+}
+
+export function makeCard(overrides: Partial<CardPreview> = {}): CardPreview {
+  return {
+    id: 'c-1',
+    list_id: 'l-1',
+    title: 'Card',
+    position: 1024,
+    due_date: null,
+    priority: null,
+    cover_url: null,
+    cover_color: null,
+    has_description: false,
+    is_archived: false,
+    ...overrides,
+  };
+}
+
+export function makeList(
+  overrides: Partial<BoardListWithCards> = {},
+  cards: Partial<CardPreview>[] = [],
+): BoardListWithCards {
+  const id = overrides.id ?? 'l-1';
+  return {
+    id,
+    board_id: makeBoard().id,
+    title: 'To do',
+    position: 1024,
+    wip_limit: null,
+    is_archived: false,
+    created_at: '2026-12-01T10:00:00Z',
+    cards: cards.map((card, index) =>
+      makeCard({ id: `${id}-c${index + 1}`, list_id: id, position: (index + 1) * 1024, ...card }),
+    ),
+    ...overrides,
   };
 }

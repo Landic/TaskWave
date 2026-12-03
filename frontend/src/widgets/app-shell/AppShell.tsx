@@ -22,17 +22,19 @@ interface AppShellProps {
   children?: ReactNode;
   /** Current workspace: preselected in "Create board" */
   workspaceId?: string;
+  /** The page fills the viewport and scrolls inside (board pages) */
+  fitViewport?: boolean;
 }
 
 /** Layout of signed-in pages: header (mockup pages 2–3), optional sidebar and content. */
-export function AppShell({ sidebar, children, workspaceId }: AppShellProps) {
+export function AppShell({ sidebar, children, workspaceId, fitViewport = false }: AppShellProps) {
   const { pathname } = useLocation();
   // The drawer belongs to the page it was opened on: navigating closes it
   const [drawerPath, setDrawerPath] = useState<string | null>(null);
   const drawerOpen = drawerPath === pathname;
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className={fitViewport ? 'flex h-dvh flex-col' : 'flex min-h-screen flex-col'}>
       <a
         href="#main-content"
         className="sr-only z-50 rounded-lg bg-white px-4 py-2 font-medium focus:not-sr-only focus:fixed focus:top-2 focus:left-2 dark:bg-ink-800"
@@ -65,11 +67,15 @@ export function AppShell({ sidebar, children, workspaceId }: AppShellProps) {
 
       <div className="flex min-h-0 flex-1">
         {sidebar && (
-          <aside className="hidden w-64 shrink-0 border-r border-slate-200 bg-white lg:block dark:border-ink-700 dark:bg-ink-900">
+          <aside className="hidden w-64 shrink-0 overflow-y-auto border-r border-slate-200 bg-white lg:block dark:border-ink-700 dark:bg-ink-900">
             {sidebar}
           </aside>
         )}
-        <main id="main-content" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex min-h-0 min-w-0 flex-1 flex-col outline-none"
+        >
           {children ?? <Outlet />}
         </main>
       </div>
