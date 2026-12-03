@@ -4,9 +4,11 @@ interface LogoProps {
   className?: string;
   /** Whether to show the name next to the icon */
   withText?: boolean;
+  /** Extra classes for the name (e.g. hide it on narrow screens) */
+  textClassName?: string;
 }
 
-export function Logo({ className, withText = true }: LogoProps) {
+export function Logo({ className, withText = true, textClassName }: LogoProps) {
   return (
     <span className={clsx('inline-flex items-center gap-2 font-semibold', className)}>
       <svg viewBox="0 0 32 32" className="size-8 shrink-0" aria-hidden="true">
@@ -19,7 +21,7 @@ export function Logo({ className, withText = true }: LogoProps) {
           strokeLinecap="round"
         />
       </svg>
-      {withText && <span className="text-xl tracking-tight">TaskWave</span>}
+      {withText && <span className={clsx('text-xl tracking-tight', textClassName)}>TaskWave</span>}
     </span>
   );
 }

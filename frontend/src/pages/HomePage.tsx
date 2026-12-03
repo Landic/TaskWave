@@ -1,33 +1,31 @@
-import { useQuery } from '@tanstack/react-query';
+import { LayoutGrid } from 'lucide-react';
+import { useEffect } from 'react';
 
-import { Logo } from '@/shared/ui/Logo';
+import { useCurrentUser } from '@/features/auth/sessionStore';
+import { EmptyState } from '@/shared/ui/EmptyState';
 
-interface HealthStatus {
-  status: 'ok' | 'error';
-  database: 'ok' | 'error';
-  redis: 'ok' | 'error';
-}
-
-async function fetchHealth(): Promise<HealthStatus> {
-  const response = await fetch('/health');
-  return (await response.json()) as HealthStatus;
-}
-
-/** Temporary scaffold start page — replaced by the real home page in T06. */
+/** Home page; workspaces and boards are added with the workspaces feature. */
 export function HomePage() {
-  const health = useQuery({ queryKey: ['health'], queryFn: fetchHealth });
+  const user = useCurrentUser();
+  const firstName = user.name.split(/\s+/)[0];
 
-  let statusText = 'Checking API…';
-  if (health.isError) statusText = 'API is unavailable';
-  else if (health.data) statusText = health.data.status === 'ok' ? 'API is up' : 'API: degraded';
+  useEffect(() => {
+    document.title = 'Home · TaskWave';
+  }, []);
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-4 p-6">
-      <Logo />
-      <p className="text-slate-600 dark:text-slate-400">Your team's tasks on one board</p>
-      <p role="status" className="text-sm font-medium">
-        {statusText}
-      </p>
-    </main>
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">Hi, {firstName}</h1>
+        <p className="text-slate-600 dark:text-slate-400">Your workspaces and boards live here.</p>
+      </div>
+      <div className="rounded-2xl border border-dashed border-slate-300 dark:border-ink-600">
+        <EmptyState
+          icon={<LayoutGrid className="size-6" aria-hidden="true" />}
+          title="No boards yet"
+          description="Boards you create or are invited to will appear here."
+        />
+      </div>
+    </div>
   );
 }
