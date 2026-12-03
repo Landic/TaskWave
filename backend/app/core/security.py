@@ -90,8 +90,12 @@ def decode_access_token(token: str) -> AccessTokenPayload:
     return AccessTokenPayload(user_id=user_id, issued_at=datetime.fromtimestamp(claims["iat"], UTC))
 
 
-def generate_refresh_token() -> str:
+def generate_secret_token() -> str:
+    """256-bit URL-safe random token (refresh tokens, invitation links)."""
     return secrets.token_urlsafe(32)
+
+
+generate_refresh_token = generate_secret_token
 
 
 def hash_token(token: str) -> str:

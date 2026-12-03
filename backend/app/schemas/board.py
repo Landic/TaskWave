@@ -1,0 +1,70 @@
+import uuid
+from datetime import datetime
+from typing import Annotated
+
+from pydantic import BaseModel, Field, StringConstraints
+
+from app.models import Role
+from app.models.board import DEFAULT_BOARD_BACKGROUND
+from app.schemas.user import Email
+from app.schemas.workspace import UserPublic
+
+BoardTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+BoardDescription = Annotated[str, StringConstraints(strip_whitespace=True, max_length=5000)]
+# A palette color or an image URL
+Background = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        max_length=500,
+        pattern=r"^(color:#[0-9A-Fa-f]{6}|image:https?://\S+)$",
+    ),
+]
+
+
+class BoardCreate(BaseModel):
+    title: BoardTitle
+    description: BoardDescription = ""
+    background: Background = DEFAULT_BOARD_BACKGROUND
+    is_public: bool = False
+
+
+class BoardUpdate(BaseModel):
+    title: BoardTitle | None = None
+    description: BoardDescription | None = None
+    background: Background | None = None
+    is_public: bool | None = None
+    is_archived: bool | None = Field(default=None, description="Archive or restore the board")
+
+
+class BoardOut(BaseModel):
+    id: uuid.UUID
+    workspace_id: uuid.UUID
+    workspace_name: str
+    title: str
+    description: str
+    background: str
+    is_public: bool
+    is_archived: bool
+    archived_at: datetime | None
+    created_by: uuid.UUID | None
+    created_at: datetime
+    updated_at: datetime
+    my_role: Role = Field(description="Effective role; viewer for signed-out visitors")
+    is_favorite: bool
+    can_manage: bool = Field(description="Whether the current user may change board settings")
+
+
+class BoardMemberOut(BaseModel):
+    user: UserPublic
+    role: Role
+    added_at: datetime
+
+
+class BoardMemberAdd(BaseModel):
+    email: Email
+    role: Role = Role.MEMBER
+
+
+class BoardMemberRoleUpdate(BaseModel):
+    role: Role

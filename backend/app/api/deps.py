@@ -1,4 +1,5 @@
-from typing import Annotated
+import uuid
+from typing import Annotated, Any
 
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -8,20 +9,17 @@ from app.core.db import get_db
 from app.core.errors import UnauthorizedError
 from app.core.security import decode_access_token
 from app.models import User
+from app.services import authz
+from app.services.authz import BoardAccess, BoardAction, WorkspaceAccess, WorkspaceAction
 
 _bearer = HTTPBearer(auto_error=False, description="Access token from /auth/login")
 
 DbSession = Annotated[AsyncSession, Depends(get_db)]
+BearerCredentials = Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)]
 
 
-async def get_current_user(
-    db: DbSession,
-    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
-) -> User:
-    if credentials is None:
-        raise UnauthorizedError(headers={"WWW-Authenticate": "Bearer"})
-
-    payload = decode_access_token(credentials.credentials)
+async def _user_from_token(db: AsyncSession, token: str) -> User:
+    payload = decode_access_token(token)
     user = await db.get(User, payload.user_id)
     if user is None:
         raise UnauthorizedError("User not found", code="invalid_token")
@@ -31,4 +29,49 @@ async def get_current_user(
     return user
 
 
+async def get_current_user(db: DbSession, credentials: BearerCredentials) -> User:
+    if credentials is None:
+        raise UnauthorizedError(headers={"WWW-Authenticate": "Bearer"})
+    return await _user_from_token(db, credentials.credentials)
+
+
+async def get_optional_user(db: DbSession, credentials: BearerCredentials) -> User | None:
+    """For endpoints that also serve signed-out visitors (public boards).
+
+    A present but invalid token is still rejected with 401.
+    """
+    if credentials is None:
+        return None
+    return await _user_from_token(db, credentials.credentials)
+
+
 CurrentUser = Annotated[User, Depends(get_current_user)]
+OptionalUser = Annotated[User | None, Depends(get_optional_user)]
+
+
+def require_workspace(action: WorkspaceAction) -> Any:
+    """Dependency: the workspace from the `workspace_id` path parameter if the action is allowed."""
+
+    async def dependency(
+        workspace_id: uuid.UUID, user: CurrentUser, db: DbSession
+    ) -> WorkspaceAccess:
+        return await authz.get_workspace_access(db, workspace_id, user, action)
+
+    return Depends(dependency)
+
+
+def require_board(action: BoardAction, *, allow_anonymous: bool = False) -> Any:
+    """Dependency: the board from the `board_id` path parameter, if the action is allowed."""
+    if allow_anonymous:
+
+        async def public_dependency(
+            board_id: uuid.UUID, user: OptionalUser, db: DbSession
+        ) -> BoardAccess:
+            return await authz.get_board_access(db, board_id, user, action)
+
+        return Depends(public_dependency)
+
+    async def dependency(board_id: uuid.UUID, user: CurrentUser, db: DbSession) -> BoardAccess:
+        return await authz.get_board_access(db, board_id, user, action)
+
+    return Depends(dependency)

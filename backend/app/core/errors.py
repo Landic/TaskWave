@@ -61,6 +61,14 @@ class ConflictError(AppError):
     message = "Conflict"
 
 
+class GoneError(AppError):
+    """The object existed but is no longer usable (e.g. an expired invitation)."""
+
+    status_code = status.HTTP_410_GONE
+    code = "gone"
+    message = "No longer available"
+
+
 _HTTP_CODES: dict[int, str] = {
     400: "bad_request",
     401: "unauthorized",
@@ -68,6 +76,7 @@ _HTTP_CODES: dict[int, str] = {
     404: "not_found",
     405: "method_not_allowed",
     409: "conflict",
+    410: "gone",
     413: "payload_too_large",
     429: "too_many_requests",
 }

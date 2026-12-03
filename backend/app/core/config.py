@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     refresh_token_ttl_days: int = 30
     # Refresh token lifetime without "Remember me" (the cookie lives until the browser closes)
     session_refresh_ttl_hours: int = 24
+    invitation_ttl_days: int = 7
     # bcrypt cost (lowered in tests for speed)
     bcrypt_rounds: int = 12
 

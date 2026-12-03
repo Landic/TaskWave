@@ -21,6 +21,8 @@ from app.core.security import (
     verify_password,
 )
 from app.models import RefreshToken, User
+from app.services import invitations as invitation_service
+from app.services import workspaces as workspace_service
 
 LOGIN_MAX_FAILURES = 5
 LOGIN_WINDOW_SECONDS = 15 * 60
@@ -102,6 +104,9 @@ async def register(
     except IntegrityError as exc:  # concurrent registration with the same email
         await db.rollback()
         raise ConflictError("A user with this email already exists", code="email_taken") from exc
+
+    await workspace_service.create_personal(db, user)
+    await invitation_service.accept_pending_for_new_user(db, user)
 
     tokens = await _issue_tokens(db, user, persistent=remember_me, user_agent=user_agent)
     await db.commit()
