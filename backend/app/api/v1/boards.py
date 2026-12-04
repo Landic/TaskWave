@@ -1,9 +1,12 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
+from redis.asyncio import Redis
 
 from app.api.deps import CurrentUser, DbSession, require_board
+from app.core.redis import get_redis
+from app.realtime import presence
 from app.schemas.activity import ActivityPage
 from app.schemas.board import (
     BoardDetail,
@@ -11,6 +14,7 @@ from app.schemas.board import (
     BoardMemberOut,
     BoardMemberRoleUpdate,
     BoardOut,
+    BoardPresence,
     BoardUpdate,
 )
 from app.schemas.card import ArchivedItems, ListCreate, ListOut
@@ -23,6 +27,8 @@ from app.services.authz import BoardAccess, BoardAction
 
 router = APIRouter(prefix="/boards", tags=["boards"])
 
+RedisClient = Annotated[Redis, Depends(get_redis)]
+
 PublicViewer = Annotated[BoardAccess, require_board(BoardAction.VIEW, allow_anonymous=True)]
 Viewer = Annotated[BoardAccess, require_board(BoardAction.VIEW)]
 Editor = Annotated[BoardAccess, require_board(BoardAction.EDIT_CONTENT)]
@@ -32,8 +38,8 @@ MemberManager = Annotated[BoardAccess, require_board(BoardAction.MANAGE_MEMBERS)
 
 # Static paths go before /{board_id}
 @router.get("/favorites", response_model=list[BoardOut], summary="My favorite boards")
-async def list_favorites(user: CurrentUser, db: DbSession) -> list[BoardOut]:
-    return await board_service.list_favorites(db, user)
+async def list_favorites(user: CurrentUser, db: DbSession, redis: RedisClient) -> list[BoardOut]:
+    return await presence.with_online_counts(redis, await board_service.list_favorites(db, user))
 
 
 @router.get(
@@ -41,8 +47,8 @@ async def list_favorites(user: CurrentUser, db: DbSession) -> list[BoardOut]:
     response_model=list[BoardOut],
     summary="Boards shared with me outside my workspaces",
 )
-async def list_shared(user: CurrentUser, db: DbSession) -> list[BoardOut]:
-    return await board_service.list_shared(db, user)
+async def list_shared(user: CurrentUser, db: DbSession, redis: RedisClient) -> list[BoardOut]:
+    return await presence.with_online_counts(redis, await board_service.list_shared(db, user))
 
 
 @router.get(
@@ -52,6 +58,15 @@ async def list_shared(user: CurrentUser, db: DbSession) -> list[BoardOut]:
 )
 async def get_board(access: PublicViewer, db: DbSession) -> BoardDetail:
     return await board_service.board_detail(db, access)
+
+
+@router.get(
+    "/{board_id}/presence",
+    response_model=BoardPresence,
+    summary="People with the board open (live updates come over /ws/boards/{board_id})",
+)
+async def get_presence(access: PublicViewer, redis: RedisClient) -> BoardPresence:
+    return BoardPresence(users=await presence.online(redis, access.board.id))
 
 
 @router.get(

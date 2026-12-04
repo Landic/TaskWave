@@ -26,6 +26,8 @@ dev = [
     "pytest-asyncio>=0.24",
     "pytest-cov>=6.0",
     "httpx>=0.28",
+    # WebSocket tests in the same event loop as the app (ASGIWebSocketTransport)
+    "httpx-ws>=0.7",
     "ruff>=0.8",
     "black>=24.10",
     "mypy>=1.13",

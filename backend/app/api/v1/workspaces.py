@@ -2,10 +2,13 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response, status
+from redis.asyncio import Redis
 
 from app.api.deps import CurrentUser, DbSession, require_workspace
 from app.core.rate_limit import limit_by_ip
+from app.core.redis import get_redis
 from app.models import Role
+from app.realtime import presence
 from app.schemas.board import BoardCreate, BoardOut
 from app.schemas.workspace import (
     InvitationCreate,
@@ -175,9 +178,11 @@ async def list_boards(
     access: Viewer,
     user: CurrentUser,
     db: DbSession,
+    redis: Annotated[Redis, Depends(get_redis)],
     archived: Annotated[bool, Query(description="Archived boards instead of active ones")] = False,
 ) -> list[BoardOut]:
-    return await board_service.list_in_workspace(db, access, user, archived=archived)
+    boards = await board_service.list_in_workspace(db, access, user, archived=archived)
+    return await presence.with_online_counts(redis, boards)
 
 
 @router.post(

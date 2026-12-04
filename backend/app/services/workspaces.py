@@ -8,8 +8,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.errors import AppError, ConflictError, NotFoundError, PermissionDeniedError
+from app.core.events import add_event
 from app.models import Board, Card, Role, User, Workspace, WorkspaceMember
 from app.schemas.workspace import MemberOut, UserPublic, WorkspaceOut
+from app.services import board_events
 from app.services.authz import WorkspaceAccess, can_assign_role
 from app.storage.cleanup import delete_card_files
 
@@ -88,6 +90,8 @@ async def rename(db: AsyncSession, access: WorkspaceAccess, name: str) -> Worksp
 async def delete_workspace(db: AsyncSession, access: WorkspaceAccess) -> None:
     if access.workspace.is_personal:
         raise personal_workspace_error()
+    for board_id in await board_events.workspace_board_ids(db, access.workspace.id):
+        add_event(db, "board.deleted", board_id, None, {"board_id": str(board_id)})
     await delete_card_files(
         db, Card.board_id.in_(select(Board.id).where(Board.workspace_id == access.workspace.id))
     )
@@ -145,6 +149,9 @@ async def add_member(
         raise ConflictError("This user is already a member", code="already_member")
     member = WorkspaceMember(workspace_id=workspace_id, user_id=user.id, role=role)
     db.add(member)
+    await board_events.emit_to_workspace_boards(
+        db, workspace_id, "member.joined", None, board_events.member_joined(user, role)
+    )
     await db.flush()
     await db.refresh(member, ["joined_at"])
     member.user = user
@@ -161,6 +168,13 @@ async def change_role(
     if demotes_owner and await _owners_count(db, access.workspace.id) <= 1:
         _last_owner()
     member.role = role
+    await board_events.emit_to_workspace_boards(
+        db,
+        access.workspace.id,
+        "member.updated",
+        actor.id,
+        board_events.member_updated(user_id, role),
+    )
     await db.commit()
     return member_to_out(member)
 
@@ -178,5 +192,8 @@ async def remove_member(
         delete(WorkspaceMember).where(
             WorkspaceMember.workspace_id == access.workspace.id, WorkspaceMember.user_id == user_id
         )
+    )
+    await board_events.emit_to_workspace_boards(
+        db, access.workspace.id, "member.removed", actor.id, board_events.member_removed(user_id)
     )
     await db.commit()

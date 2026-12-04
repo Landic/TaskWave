@@ -22,6 +22,12 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_ttl_minutes: int = 15
     refresh_token_ttl_days: int = 30
+    # Realtime (ARCHITECTURE.md §9): clients ping every 20 s
+    ws_auth_timeout_seconds: float = 5
+    ws_idle_timeout_seconds: float = 45
+    ws_access_recheck_seconds: float = 30
+    ws_queue_size: int = 256
+    presence_ttl_seconds: int = 60
     # Refresh token lifetime without "Remember me" (the cookie lives until the browser closes)
     session_refresh_ttl_hours: int = 24
     invitation_ttl_days: int = 7

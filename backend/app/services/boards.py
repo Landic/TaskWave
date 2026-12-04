@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.errors import AppError, ConflictError, NotFoundError, PermissionDeniedError
+from app.core.events import add_event
 from app.models import (
     Board,
     BoardFavorite,
@@ -31,6 +32,7 @@ from app.schemas.board import (
 )
 from app.schemas.card import ArchivedCard, ArchivedItems, CardPreview, ListWithCards
 from app.schemas.workspace import UserPublic
+from app.services import board_events
 from app.services import notifications as notification_service
 from app.services.authz import (
     BoardAccess,
@@ -251,12 +253,27 @@ async def update(db: AsyncSession, access: BoardAccess, payload: BoardUpdate) ->
         board.archived_at = datetime.now(UTC) if archived else None
     for field, value in changes.items():
         setattr(board, field, value)
-    await db.commit()
+    await db.flush()
     await db.refresh(board)
+    add_event(
+        db,
+        "board.updated",
+        board.id,
+        access.user.id if access.user else None,
+        {"board": board_events.board_payload(board)},
+    )
+    await db.commit()
     return await board_out(db, access)
 
 
 async def delete_board(db: AsyncSession, access: BoardAccess) -> None:
+    add_event(
+        db,
+        "board.deleted",
+        access.board.id,
+        access.user.id if access.user else None,
+        {"board_id": str(access.board.id)},
+    )
     await delete_card_files(db, Card.board_id == access.board.id)
     await db.delete(access.board)
     await db.commit()
@@ -367,6 +384,9 @@ async def add_member(
         raise ConflictError("This user is already a board member", code="already_member")
     member = BoardMember(board_id=access.board.id, user_id=user.id, role=role)
     db.add(member)
+    add_event(
+        db, "member.joined", access.board.id, actor.id, board_events.member_joined(user, role)
+    )
     notification_service.notify(
         db,
         user_ids=[user.id],
@@ -391,6 +411,13 @@ async def change_member_role(
     member = await _get_member(db, access.board.id, user_id)
     _check_board_role(access, member.role, role)
     member.role = role
+    add_event(
+        db,
+        "member.updated",
+        access.board.id,
+        access.user.id if access.user else None,
+        board_events.member_updated(user_id, role),
+    )
     await db.commit()
     return _member_out(member)
 
@@ -403,4 +430,5 @@ async def remove_member(
     if user_id != actor.id and not can_assign_role(access.role, member.role, member.role):
         raise PermissionDeniedError("You cannot remove this member")
     await db.delete(member)
+    add_event(db, "member.removed", access.board.id, actor.id, board_events.member_removed(user_id))
     await db.commit()

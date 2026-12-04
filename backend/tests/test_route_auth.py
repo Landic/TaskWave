@@ -21,6 +21,7 @@ PUBLIC_ROUTES = {
     ("GET", "/api/v1/boards/{board_id}"),
     ("GET", "/api/v1/boards/{board_id}/activity"),
     ("GET", "/api/v1/boards/{board_id}/labels"),
+    ("GET", "/api/v1/boards/{board_id}/presence"),
     ("GET", "/api/v1/cards/{card_id}"),
     ("GET", "/api/v1/cards/{card_id}/activity"),
     ("GET", "/api/v1/cards/{card_id}/comments"),

@@ -327,6 +327,23 @@ export interface paths {
         patch: operations["update_board_api_v1_boards__board_id__patch"];
         trace?: never;
     };
+    "/api/v1/boards/{board_id}/presence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** People with the board open (live updates come over /ws/boards/{board_id}) */
+        get: operations["get_presence_api_v1_boards__board_id__presence_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/boards/{board_id}/archive": {
         parameters: {
             query?: never;
@@ -1079,6 +1096,12 @@ export interface components {
              */
             cards_count: number;
             /**
+             * Online Count
+             * @description People with the board open right now
+             * @default 0
+             */
+            online_count: number;
+            /**
              * Lists
              * @description Lists and cards that are not archived
              */
@@ -1167,6 +1190,12 @@ export interface components {
              * @description Cards that are not archived (in lists not archived)
              */
             cards_count: number;
+            /**
+             * Online Count
+             * @description People with the board open right now
+             * @default 0
+             */
+            online_count: number;
         };
         /**
          * BoardPerson
@@ -1175,6 +1204,11 @@ export interface components {
         BoardPerson: {
             user: components["schemas"]["UserPublic"];
             role: components["schemas"]["Role"];
+        };
+        /** BoardPresence */
+        BoardPresence: {
+            /** Users */
+            users: components["schemas"]["PresenceUser"][];
         };
         /** BoardUpdate */
         BoardUpdate: {
@@ -1929,6 +1963,18 @@ export interface components {
             id: string;
             /** Position */
             position: number;
+        };
+        /** PresenceUser */
+        PresenceUser: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Avatar Url */
+            avatar_url: string | null;
         };
         /**
          * Priority
@@ -2960,6 +3006,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BoardOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_presence_api_v1_boards__board_id__presence_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                board_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardPresence"];
                 };
             };
             /** @description Validation Error */

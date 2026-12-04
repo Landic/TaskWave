@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_db
 from app.core.errors import UnauthorizedError
+from app.core.events import current_actor_var
 from app.core.security import decode_access_token
 from app.models import User
 from app.services import authz
@@ -30,7 +31,7 @@ DbSession = Annotated[AsyncSession, Depends(get_db)]
 BearerCredentials = Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)]
 
 
-async def _user_from_token(db: AsyncSession, token: str) -> User:
+async def user_from_token(db: AsyncSession, token: str) -> User:
     payload = decode_access_token(token)
     user = await db.get(User, payload.user_id)
     if user is None:
@@ -38,13 +39,14 @@ async def _user_from_token(db: AsyncSession, token: str) -> User:
     # Tokens issued before the last password change are invalid (iat has 1-second precision)
     if payload.issued_at < user.password_changed_at.replace(microsecond=0):
         raise UnauthorizedError("Session has ended, please sign in again", code="token_revoked")
+    current_actor_var.set((user.id, user.name))
     return user
 
 
 async def get_current_user(db: DbSession, credentials: BearerCredentials) -> User:
     if credentials is None:
         raise UnauthorizedError(headers={"WWW-Authenticate": "Bearer"})
-    return await _user_from_token(db, credentials.credentials)
+    return await user_from_token(db, credentials.credentials)
 
 
 async def get_optional_user(db: DbSession, credentials: BearerCredentials) -> User | None:
@@ -54,7 +56,7 @@ async def get_optional_user(db: DbSession, credentials: BearerCredentials) -> Us
     """
     if credentials is None:
         return None
-    return await _user_from_token(db, credentials.credentials)
+    return await user_from_token(db, credentials.credentials)
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]

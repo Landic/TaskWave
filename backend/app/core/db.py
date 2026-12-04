@@ -1,5 +1,6 @@
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
+from contextlib import AbstractAsyncContextManager
 from datetime import datetime
 
 from sqlalchemy import DateTime, MetaData, func
@@ -43,6 +44,15 @@ def create_engine(url: str | None = None) -> AsyncEngine:
 
 engine = create_engine()
 SessionLocal = async_sessionmaker(engine, expire_on_commit=False)
+
+
+SessionFactory = Callable[[], AbstractAsyncContextManager[AsyncSession]]
+
+
+def get_session_factory() -> SessionFactory:
+    """FastAPI dependency for long-lived handlers (WebSockets): they open a short session per
+    check instead of holding a pooled connection for hours."""
+    return SessionLocal
 
 
 async def get_db() -> AsyncIterator[AsyncSession]:

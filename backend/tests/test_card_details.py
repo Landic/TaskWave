@@ -351,8 +351,10 @@ async def test_checklist_progress_on_card_and_board(
     detail = (await client.get(f"{API}/boards/{board.id}", headers=headers)).json()
     tile = preview_of(detail, card.id)
     assert (tile["checklist_done"], tile["checklist_total"]) == (2, 6)
-    assert published[-1].type == "card.updated"
-    assert published[-1].data["card"]["checklist_done"] == 2
+    # The tile and then the checklists of an open card window
+    assert [event.type for event in published[-2:]] == ["card.updated", "checklist.updated"]
+    assert published[-2].data["card"]["checklist_done"] == 2
+    assert published[-1].data["checklists"][0]["items"][1]["is_done"] is True
 
     full = (await client.get(f"{API}/cards/{card.id}", headers=headers)).json()
     assert [item["is_done"] for item in full["checklists"][0]["items"]] == [True, True] + [

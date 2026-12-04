@@ -6,6 +6,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError, ConflictError
+from app.core.events import add_event
 from app.models import Card, Checklist, ChecklistItem, User
 from app.schemas.anchor import Anchor
 from app.schemas.checklist import (
@@ -80,6 +81,8 @@ async def _finish(db: AsyncSession, card: Card, user: User) -> CardChecklists:
     await db.flush()
     await emit_card_updated(db, card, user)
     out = CardChecklists(card_id=card.id, checklists=await card_checklists(db, card.id))
+    # An open card window replaces its checklists with these
+    add_event(db, "checklist.updated", card.board_id, user.id, out.model_dump(mode="json"))
     await db.commit()
     return out
 

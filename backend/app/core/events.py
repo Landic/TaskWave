@@ -2,7 +2,7 @@
 
 Services add events to the session; they become "committed" only when the transaction commits
 and are dropped on rollback. `publish_committed` runs after the request and hands committed
-events to the publisher (a no-op until the realtime layer arrives).
+events to the publisher (Redis in the running app, see `app.realtime.broker`).
 """
 
 import logging
@@ -21,6 +21,10 @@ logger = logging.getLogger(__name__)
 
 # X-Client-Mutation-Id of the current request: lets a client ignore echoes of its own changes
 client_mutation_id_var: ContextVar[str | None] = ContextVar("client_mutation_id", default=None)
+# (id, name) of the signed-in user of the current request: events name their actor without a query
+current_actor_var: ContextVar[tuple[uuid.UUID, str] | None] = ContextVar(
+    "current_actor", default=None
+)
 
 _PENDING = "pending_events"
 _COMMITTED = "committed_events"
@@ -37,10 +41,17 @@ class DomainEvent:
     client_mutation_id: str | None = field(default_factory=client_mutation_id_var.get)
     ts: datetime = field(default_factory=lambda: datetime.now(UTC))
     user_id: uuid.UUID | None = None
+    request_actor: tuple[uuid.UUID, str] | None = field(default_factory=current_actor_var.get)
 
     @property
     def channel(self) -> str:
         return f"user:{self.user_id}" if self.user_id else f"board:{self.board_id}"
+
+    @property
+    def actor_name(self) -> str | None:
+        if self.request_actor and self.request_actor[0] == self.actor_id:
+            return self.request_actor[1]
+        return None
 
 
 Publisher = Callable[[Sequence[DomainEvent]], Awaitable[None]]

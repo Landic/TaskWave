@@ -6,17 +6,25 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.health import router as health_router
 from app.api.v1 import api_router
+from app.api.ws import router as ws_router
 from app.core.config import Settings, get_settings
 from app.core.db import engine
 from app.core.errors import register_error_handlers
+from app.core.events import set_publisher
 from app.core.logging import REQUEST_ID_HEADER, RequestIdMiddleware, setup_logging
-from app.core.redis import close_redis
+from app.core.redis import close_redis, get_redis
 from app.core.upload_limit import UploadLimitMiddleware
+from app.realtime.broker import RedisPublisher
+from app.realtime.hub import close_hub
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    # Committed events go to Redis, every instance delivers them to its sockets
+    set_publisher(RedisPublisher(get_redis))
     yield
+    set_publisher(None)
+    await close_hub()
     await close_redis()
     await engine.dispose()
 
@@ -56,6 +64,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_error_handlers(app)
     app.include_router(health_router)
     app.include_router(api_router)
+    app.include_router(ws_router)
     return app
 
 

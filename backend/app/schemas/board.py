@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.models import Role
 from app.models.board import DEFAULT_BOARD_BACKGROUND
@@ -40,6 +40,9 @@ class BoardUpdate(BaseModel):
 
 
 class BoardOut(BaseModel):
+    # Defaulted fields are always present in responses: mark them required in OpenAPI
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
     id: uuid.UUID
     workspace_id: uuid.UUID
     workspace_name: str
@@ -56,6 +59,17 @@ class BoardOut(BaseModel):
     is_favorite: bool
     can_manage: bool = Field(description="Whether the current user may change board settings")
     cards_count: int = Field(description="Cards that are not archived (in lists not archived)")
+    online_count: int = Field(0, description="People with the board open right now")
+
+
+class PresenceUser(BaseModel):
+    id: uuid.UUID
+    name: str
+    avatar_url: str | None
+
+
+class BoardPresence(BaseModel):
+    users: list[PresenceUser]
 
 
 class BoardMemberOut(BaseModel):
