@@ -1,15 +1,30 @@
 """Cards: create, edit, archive, delete and move between lists of a board."""
 
 import uuid
+from collections import defaultdict
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import ColumnElement, func, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import AppError, ConflictError
+from app.core.errors import AppError, ConflictError, NotFoundError
 from app.core.events import add_event
-from app.models import BoardList, Card, User
+from app.models import (
+    Board,
+    BoardList,
+    BoardMember,
+    Card,
+    CardLabel,
+    CardMember,
+    Checklist,
+    ChecklistItem,
+    Label,
+    User,
+    WorkspaceMember,
+)
 from app.schemas.card import (
     CardCreate,
     CardMove,
@@ -19,17 +34,130 @@ from app.schemas.card import (
     CardUpdate,
     PositionOut,
 )
+from app.schemas.checklist import ChecklistItemOut, ChecklistOut
+from app.schemas.label import LabelOut
+from app.schemas.workspace import UserPublic
 from app.services import activity
-from app.services.authz import CardAccess, ListAccess, card_not_found, list_not_found
+from app.services import notifications as notification_service
+from app.services.authz import (
+    CardAccess,
+    ListAccess,
+    card_not_found,
+    label_not_found,
+    list_not_found,
+)
 from app.services.lists import placement_for
 from app.services.ordering import Placement
 
 
-def card_out(card: Card) -> CardOut:
-    return CardOut.model_validate(card, from_attributes=True)
+@dataclass(slots=True)
+class PreviewExtras:
+    """What a board tile shows besides the card's own fields."""
+
+    label_ids: list[uuid.UUID] = field(default_factory=list)
+    member_ids: list[uuid.UUID] = field(default_factory=list)
+    checklist_done: int = 0
+    checklist_total: int = 0
 
 
-def card_preview(card: Card) -> CardPreview:
+async def preview_extras(
+    db: AsyncSession, cards: ColumnElement[bool]
+) -> dict[uuid.UUID, PreviewExtras]:
+    """Labels, assignees and checklist progress of the cards matching `cards`, in 3 queries."""
+    card_ids = select(Card.id).where(cards)
+    extras: defaultdict[uuid.UUID, PreviewExtras] = defaultdict(PreviewExtras)
+    rows = await db.execute(
+        select(CardLabel.card_id, CardLabel.label_id)
+        .join(Label, Label.id == CardLabel.label_id)
+        .where(CardLabel.card_id.in_(card_ids))
+        .order_by(Label.created_at, Label.id)
+    )
+    for card_id, label_id in rows:
+        extras[card_id].label_ids.append(label_id)
+    rows = await db.execute(
+        select(CardMember.card_id, CardMember.user_id)
+        .where(CardMember.card_id.in_(card_ids))
+        .order_by(CardMember.created_at, CardMember.user_id)
+    )
+    for card_id, user_id in rows:
+        extras[card_id].member_ids.append(user_id)
+    counts = await db.execute(
+        select(
+            Checklist.card_id,
+            func.count(ChecklistItem.id),
+            func.count(ChecklistItem.id).filter(ChecklistItem.is_done.is_(True)),
+        )
+        .join(ChecklistItem, ChecklistItem.checklist_id == Checklist.id)
+        .where(Checklist.card_id.in_(card_ids))
+        .group_by(Checklist.card_id)
+    )
+    for card_id, total, done in counts:
+        extras[card_id].checklist_total = total
+        extras[card_id].checklist_done = done
+    return dict(extras)
+
+
+async def card_labels(db: AsyncSession, card_id: uuid.UUID) -> list[LabelOut]:
+    labels = await db.scalars(
+        select(Label)
+        .join(CardLabel, CardLabel.label_id == Label.id)
+        .where(CardLabel.card_id == card_id)
+        .order_by(Label.created_at, Label.id)
+    )
+    return [LabelOut.model_validate(label) for label in labels]
+
+
+async def card_members(db: AsyncSession, card_id: uuid.UUID) -> list[UserPublic]:
+    users = await db.scalars(
+        select(User)
+        .join(CardMember, CardMember.user_id == User.id)
+        .where(CardMember.card_id == card_id)
+        .order_by(CardMember.created_at, User.id)
+    )
+    return [UserPublic.model_validate(user) for user in users]
+
+
+async def card_checklists(db: AsyncSession, card_id: uuid.UUID) -> list[ChecklistOut]:
+    checklists = list(
+        await db.scalars(
+            select(Checklist)
+            .where(Checklist.card_id == card_id)
+            .order_by(Checklist.position, Checklist.id)
+        )
+    )
+    items = await db.scalars(
+        select(ChecklistItem)
+        .where(ChecklistItem.checklist_id.in_([checklist.id for checklist in checklists]))
+        .order_by(ChecklistItem.position, ChecklistItem.id)
+    )
+    by_checklist: dict[uuid.UUID, list[ChecklistItemOut]] = {item.id: [] for item in checklists}
+    for item in items:
+        by_checklist[item.checklist_id].append(ChecklistItemOut.model_validate(item))
+    return [
+        ChecklistOut(
+            id=checklist.id,
+            card_id=checklist.card_id,
+            title=checklist.title,
+            position=checklist.position,
+            items=by_checklist[checklist.id],
+        )
+        for checklist in checklists
+    ]
+
+
+async def card_out(db: AsyncSession, card: Card) -> CardOut:
+    """The full card: fields, labels, assignees and checklists (FR-CRD-02)."""
+    return CardOut.model_validate(card, from_attributes=True).model_copy(
+        update={
+            "labels": await card_labels(db, card.id),
+            "members": await card_members(db, card.id),
+            "checklists": await card_checklists(db, card.id),
+        }
+    )
+
+
+def card_preview(card: Card, extras: PreviewExtras | None = None) -> CardPreview:
+    extras = extras or PreviewExtras()
     return CardPreview(
         id=card.id,
         list_id=card.list_id,
@@ -41,7 +169,22 @@ def card_preview(card: Card) -> CardPreview:
         cover_color=card.cover_color,
         has_description=bool(card.description.strip()),
         is_archived=card.is_archived,
+        label_ids=extras.label_ids,
+        member_ids=extras.member_ids,
+        checklist_done=extras.checklist_done,
+        checklist_total=extras.checklist_total,
     )
+
+
+async def full_preview(db: AsyncSession, card: Card) -> CardPreview:
+    extras = await preview_extras(db, Card.id == card.id)
+    return card_preview(card, extras.get(card.id))
+
+
+async def emit_card_updated(db: AsyncSession, card: Card, user: User) -> None:
+    """Tells board viewers that the tile changed (labels, assignees, checklist progress...)."""
+    preview = await full_preview(db, card)
+    add_event(db, "card.updated", card.board_id, user.id, {"card": preview.model_dump(mode="json")})
 
 
 def list_archived() -> ConflictError:
@@ -109,7 +252,7 @@ async def create(db: AsyncSession, access: ListAccess, user: User, payload: Card
         action="card.created",
         payload={"card": card.title, "list": board_list.title},
     )
-    out = card_out(card)
+    out = await card_out(db, card)
     add_event(
         db,
         "card.created",
@@ -182,14 +325,8 @@ async def update_card(
 
     await db.flush()
     await db.refresh(card)
-    out = card_out(card)
-    add_event(
-        db,
-        "card.updated",
-        card.board_id,
-        user.id,
-        {"card": card_preview(card).model_dump(mode="json")},
-    )
+    out = await card_out(db, card)
+    await emit_card_updated(db, card, user)
     await db.commit()
     return out
 
@@ -270,6 +407,148 @@ async def move(db: AsyncSession, access: CardAccess, user: User, payload: CardMo
             "renumbered": [item.model_dump(mode="json") for item in renumbered],
         },
     )
-    out = CardMoveOut(card=card_out(card), renumbered=renumbered)
+    out = CardMoveOut(card=await card_out(db, card), renumbered=renumbered)
     await db.commit()
     return out
+
+
+# --- Labels and assignees of a card (FR-CRD-03, FR-CRD-04) ------------------------------
+
+
+async def add_label(
+    db: AsyncSession, access: CardAccess, user: User, label_id: uuid.UUID
+) -> CardOut:
+    card = access.card
+    label = await db.get(Label, label_id)
+    # Only labels of the card's own board
+    if label is None or label.board_id != card.board_id:
+        raise label_not_found()
+    result = await db.execute(
+        insert(CardLabel).values(card_id=card.id, label_id=label.id).on_conflict_do_nothing()
+    )
+    if getattr(result, "rowcount", 0):
+        activity.record(
+            db,
+            board_id=card.board_id,
+            card_id=card.id,
+            user=user,
+            action="card.label_added",
+            payload={"card": card.title, "label": label.name, "color": label.color.value},
+        )
+        await emit_card_updated(db, card, user)
+    await db.commit()
+    return await card_out(db, card)
+
+
+async def remove_label(
+    db: AsyncSession, access: CardAccess, user: User, label_id: uuid.UUID
+) -> CardOut:
+    card = access.card
+    link = await db.get(CardLabel, (card.id, label_id))
+    if link is not None:
+        label = await db.get(Label, label_id)
+        await db.delete(link)
+        await db.flush()
+        activity.record(
+            db,
+            board_id=card.board_id,
+            card_id=card.id,
+            user=user,
+            action="card.label_removed",
+            payload={
+                "card": card.title,
+                "label": label.name if label else "",
+                "color": label.color.value if label else None,
+            },
+        )
+        await emit_card_updated(db, card, user)
+    await db.commit()
+    return await card_out(db, card)
+
+
+def assignee_not_found() -> NotFoundError:
+    return NotFoundError("This user is not a member of the board", code="member_not_found")
+
+
+async def _is_board_member(db: AsyncSession, board: Board, user_id: uuid.UUID) -> bool:
+    """Workspace or board membership; seeing a public board is not enough to be assigned."""
+    in_workspace = await db.scalar(
+        select(WorkspaceMember.user_id).where(
+            WorkspaceMember.workspace_id == board.workspace_id, WorkspaceMember.user_id == user_id
+        )
+    )
+    if in_workspace is not None:
+        return True
+    on_board = await db.scalar(
+        select(BoardMember.user_id).where(
+            BoardMember.board_id == board.id, BoardMember.user_id == user_id
+        )
+    )
+    return on_board is not None
+
+
+async def add_member(
+    db: AsyncSession, access: CardAccess, user: User, member_id: uuid.UUID
+) -> CardOut:
+    card = access.card
+    board = access.board.board
+    member = await db.get(User, member_id)
+    if member is None or not await _is_board_member(db, board, member_id):
+        raise assignee_not_found()
+    result = await db.execute(
+        insert(CardMember)
+        # The application clock keeps assignees of one transaction in order
+        .values(
+            card_id=card.id, user_id=member.id, created_at=datetime.now(UTC)
+        ).on_conflict_do_nothing()
+    )
+    if getattr(result, "rowcount", 0):
+        activity.record(
+            db,
+            board_id=card.board_id,
+            card_id=card.id,
+            user=user,
+            action="card.member_added",
+            payload={"card": card.title, "member": member.name, "member_id": str(member.id)},
+        )
+        notification_service.notify(
+            db,
+            user_ids=[member.id],
+            type_="card.assigned",
+            actor=user,
+            payload={
+                "board_id": str(board.id),
+                "board_title": board.title,
+                "card_id": str(card.id),
+                "card_title": card.title,
+            },
+        )
+        await emit_card_updated(db, card, user)
+    await db.commit()
+    return await card_out(db, card)
+
+
+async def remove_member(
+    db: AsyncSession, access: CardAccess, user: User, member_id: uuid.UUID
+) -> CardOut:
+    card = access.card
+    link = await db.get(CardMember, (card.id, member_id))
+    if link is not None:
+        member = await db.get(User, member_id)
+        await db.delete(link)
+        await db.flush()
+        activity.record(
+            db,
+            board_id=card.board_id,
+            card_id=card.id,
+            user=user,
+            action="card.member_removed",
+            payload={
+                "card": card.title,
+                "member": member.name if member else "",
+                "member_id": str(member_id),
+            },
+        )
+        await emit_card_updated(db, card, user)
+    await db.commit()
+    return await card_out(db, card)

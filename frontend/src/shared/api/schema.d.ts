@@ -414,6 +414,24 @@ export interface paths {
         patch: operations["change_member_role_api_v1_boards__board_id__members__user_id__patch"];
         trace?: never;
     };
+    "/api/v1/boards/{board_id}/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Labels of the board (public boards are readable without signing in) */
+        get: operations["list_labels_api_v1_boards__board_id__labels_get"];
+        put?: never;
+        /** Create a label (the name may be empty: a color-only label) */
+        post: operations["create_label_api_v1_boards__board_id__labels_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lists/{list_id}": {
         parameters: {
             query?: never;
@@ -502,6 +520,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cards/{card_id}/labels/{label_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put a label of the board on the card (idempotent) */
+        put: operations["add_label_api_v1_cards__card_id__labels__label_id__put"];
+        post?: never;
+        /** Take a label off the card (idempotent) */
+        delete: operations["remove_label_api_v1_cards__card_id__labels__label_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cards/{card_id}/members/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Assign a workspace or board member to the card (idempotent; notifies them) */
+        put: operations["add_member_api_v1_cards__card_id__members__user_id__put"];
+        post?: never;
+        /** Unassign a person from the card (idempotent) */
+        delete: operations["remove_member_api_v1_cards__card_id__members__user_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cards/{card_id}/checklists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a checklist; returns every checklist of the card */
+        post: operations["create_checklist_api_v1_cards__card_id__checklists_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/invitations/{token}": {
         parameters: {
             query?: never;
@@ -533,6 +604,128 @@ export interface paths {
         put?: never;
         /** Accept an invitation and join the workspace */
         post: operations["accept_invitation_api_v1_invitations__token__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/labels/{label_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a label (it is removed from every card) */
+        delete: operations["delete_label_api_v1_labels__label_id__delete"];
+        options?: never;
+        head?: never;
+        /** Rename or recolor a label */
+        patch: operations["update_label_api_v1_labels__label_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/checklists/{checklist_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a checklist with its items */
+        delete: operations["delete_checklist_api_v1_checklists__checklist_id__delete"];
+        options?: never;
+        head?: never;
+        /** Rename or reorder a checklist; returns every checklist of the card */
+        patch: operations["update_checklist_api_v1_checklists__checklist_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/checklists/{checklist_id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add an item (at the end unless before_id / after_id is given) */
+        post: operations["create_item_api_v1_checklists__checklist_id__items_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/checklist-items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete an item */
+        delete: operations["delete_item_api_v1_checklist_items__item_id__delete"];
+        options?: never;
+        head?: never;
+        /** Edit, check/uncheck or move an item (also to another checklist of the card) */
+        patch: operations["update_item_api_v1_checklist_items__item_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My notifications, newest first (cursor pagination), with the unread count */
+        get: operations["list_notifications_api_v1_notifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark all my notifications read */
+        post: operations["read_all_api_v1_notifications_read_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/{notification_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a notification read */
+        post: operations["read_one_api_v1_notifications__notification_id__read_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -611,6 +804,24 @@ export interface components {
             has_description: boolean;
             /** Is Archived */
             is_archived: boolean;
+            /** Label Ids */
+            label_ids: string[];
+            /**
+             * Member Ids
+             * @description Assignees
+             */
+            member_ids: string[];
+            /**
+             * Checklist Done
+             * @description Done items in all checklists
+             * @default 0
+             */
+            checklist_done: number;
+            /**
+             * Checklist Total
+             * @default 0
+             */
+            checklist_total: number;
             /** List Title */
             list_title: string;
         };
@@ -700,6 +911,11 @@ export interface components {
             lists: components["schemas"]["ListWithCards"][];
             /** Members */
             members: components["schemas"]["BoardPerson"][];
+            /**
+             * Labels
+             * @description All labels of the board
+             */
+            labels: components["schemas"]["LabelOut"][];
         };
         /** BoardMemberAdd */
         BoardMemberAdd: {
@@ -802,6 +1018,19 @@ export interface components {
              */
             is_archived?: boolean | null;
         };
+        /**
+         * CardChecklists
+         * @description Every checklist of the card after a change, so clients can replace them in one go.
+         */
+        CardChecklists: {
+            /**
+             * Card Id
+             * Format: uuid
+             */
+            card_id: string;
+            /** Checklists */
+            checklists: components["schemas"]["ChecklistOut"][];
+        };
         /** CardCreate */
         CardCreate: {
             /**
@@ -901,6 +1130,15 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Labels */
+            labels: components["schemas"]["LabelOut"][];
+            /**
+             * Members
+             * @description Assignees
+             */
+            members: components["schemas"]["UserPublic"][];
+            /** Checklists */
+            checklists: components["schemas"]["ChecklistOut"][];
         };
         /**
          * CardPreview
@@ -932,6 +1170,24 @@ export interface components {
             has_description: boolean;
             /** Is Archived */
             is_archived: boolean;
+            /** Label Ids */
+            label_ids: string[];
+            /**
+             * Member Ids
+             * @description Assignees
+             */
+            member_ids: string[];
+            /**
+             * Checklist Done
+             * @description Done items in all checklists
+             * @default 0
+             */
+            checklist_done: number;
+            /**
+             * Checklist Total
+             * @default 0
+             */
+            checklist_total: number;
         };
         /**
          * CardUpdate
@@ -952,6 +1208,121 @@ export interface components {
              * @description Archive or restore the card
              */
             is_archived?: boolean | null;
+        };
+        /** ChecklistCreate */
+        ChecklistCreate: {
+            /**
+             * Before Id
+             * @description Place directly before this item
+             */
+            before_id?: string | null;
+            /**
+             * After Id
+             * @description Place directly after this item (wins over before_id)
+             */
+            after_id?: string | null;
+            /**
+             * Title
+             * @default Checklist
+             */
+            title: string;
+        };
+        /** ChecklistItemCreate */
+        ChecklistItemCreate: {
+            /**
+             * Before Id
+             * @description Place directly before this item
+             */
+            before_id?: string | null;
+            /**
+             * After Id
+             * @description Place directly after this item (wins over before_id)
+             */
+            after_id?: string | null;
+            /** Text */
+            text: string;
+        };
+        /** ChecklistItemOut */
+        ChecklistItemOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Checklist Id
+             * Format: uuid
+             */
+            checklist_id: string;
+            /** Text */
+            text: string;
+            /** Is Done */
+            is_done: boolean;
+            /** Position */
+            position: number;
+        };
+        /**
+         * ChecklistItemUpdate
+         * @description Sending `before_id`, `after_id` or `checklist_id` moves the item (to another checklist
+         *     of the same card with `checklist_id`).
+         */
+        ChecklistItemUpdate: {
+            /**
+             * Before Id
+             * @description Place directly before this item
+             */
+            before_id?: string | null;
+            /**
+             * After Id
+             * @description Place directly after this item (wins over before_id)
+             */
+            after_id?: string | null;
+            /** Text */
+            text?: string | null;
+            /** Is Done */
+            is_done?: boolean | null;
+            /** Checklist Id */
+            checklist_id?: string | null;
+        };
+        /** ChecklistOut */
+        ChecklistOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Card Id
+             * Format: uuid
+             */
+            card_id: string;
+            /** Title */
+            title: string;
+            /** Position */
+            position: number;
+            /**
+             * Items
+             * @description In order
+             */
+            items: components["schemas"]["ChecklistItemOut"][];
+        };
+        /**
+         * ChecklistUpdate
+         * @description Sending `before_id` or `after_id` (even null for "the end") moves the checklist.
+         */
+        ChecklistUpdate: {
+            /**
+             * Before Id
+             * @description Place directly before this item
+             */
+            before_id?: string | null;
+            /**
+             * After Id
+             * @description Place directly after this item (wins over before_id)
+             */
+            after_id?: string | null;
+            /** Title */
+            title?: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1033,6 +1404,43 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
+        };
+        /**
+         * LabelColor
+         * @description Fixed palette: chips stay readable in both themes.
+         * @enum {string}
+         */
+        LabelColor: "blue" | "green" | "orange" | "red" | "violet" | "pink" | "teal" | "slate";
+        /** LabelCreate */
+        LabelCreate: {
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            color: components["schemas"]["LabelColor"];
+        };
+        /** LabelOut */
+        LabelOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Board Id
+             * Format: uuid
+             */
+            board_id: string;
+            /** Name */
+            name: string;
+            color: components["schemas"]["LabelColor"];
+        };
+        /** LabelUpdate */
+        LabelUpdate: {
+            /** Name */
+            name?: string | null;
+            color?: components["schemas"]["LabelColor"] | null;
         };
         /** ListCreate */
         ListCreate: {
@@ -1180,6 +1588,47 @@ export interface components {
         MemberRoleUpdate: {
             role: components["schemas"]["Role"];
         };
+        /** NotificationOut */
+        NotificationOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Type
+             * @description "card.assigned", "workspace.added", "workspace.joined", "board.added"; later "comment.mentioned", "card.due_soon"
+             */
+            type: string;
+            /** @description Who caused it; null for system notifications */
+            actor: components["schemas"]["UserPublic"] | null;
+            /**
+             * Payload
+             * @description Names and ids for the text and the link
+             */
+            payload: {
+                [key: string]: unknown;
+            };
+            /** Is Read */
+            is_read: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** NotificationPage */
+        NotificationPage: {
+            /** Items */
+            items: components["schemas"]["NotificationOut"][];
+            /**
+             * Next Cursor
+             * @description Pass as `cursor` for the next page
+             */
+            next_cursor: string | null;
+            /** Unread Count */
+            unread_count: number;
+        };
         /** PasswordChange */
         PasswordChange: {
             /** Current Password */
@@ -1241,6 +1690,11 @@ export interface components {
              */
             expires_in: number;
             user: components["schemas"]["UserOut"];
+        };
+        /** UnreadCount */
+        UnreadCount: {
+            /** Unread Count */
+            unread_count: number;
         };
         /** UserOut */
         UserOut: {
@@ -2458,6 +2912,72 @@ export interface operations {
             };
         };
     };
+    list_labels_api_v1_boards__board_id__labels_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                board_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_label_api_v1_boards__board_id__labels_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                board_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     delete_list_api_v1_lists__list_id__delete: {
         parameters: {
             query?: never;
@@ -2721,6 +3241,169 @@ export interface operations {
             };
         };
     };
+    add_label_api_v1_cards__card_id__labels__label_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                label_id: string;
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_label_api_v1_cards__card_id__labels__label_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                label_id: string;
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_member_api_v1_cards__card_id__members__user_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_member_api_v1_cards__card_id__members__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_checklist_api_v1_cards__card_id__checklists_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChecklistCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardChecklists"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     preview_invitation_api_v1_invitations__token__get: {
         parameters: {
             query?: never;
@@ -2770,6 +3453,317 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkspaceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_label_api_v1_labels__label_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                label_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_label_api_v1_labels__label_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                label_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_checklist_api_v1_checklists__checklist_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                checklist_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_checklist_api_v1_checklists__checklist_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                checklist_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChecklistUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardChecklists"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_item_api_v1_checklists__checklist_id__items_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                checklist_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChecklistItemCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardChecklists"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_item_api_v1_checklist_items__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_item_api_v1_checklist_items__item_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChecklistItemUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardChecklists"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_notifications_api_v1_notifications_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+                unread_only?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_all_api_v1_notifications_read_all_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadCount"];
+                };
+            };
+        };
+    };
+    read_one_api_v1_notifications__notification_id__read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notification_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationOut"];
                 };
             };
             /** @description Validation Error */

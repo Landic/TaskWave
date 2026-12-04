@@ -3,6 +3,7 @@
 import itertools
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 
 from httpx import AsyncClient
@@ -10,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import create_access_token, hash_password
-from app.models import Board, BoardList, Card, Role, User, Workspace
+from app.models import Board, BoardList, Card, Label, LabelColor, Role, User, Workspace
 from app.services import workspaces as workspace_service
 
 DEFAULT_PASSWORD = "Secret123"
@@ -169,3 +170,13 @@ async def create_card(
     await db.flush()
     await db.refresh(card)
     return card
+
+
+async def create_label(
+    db: AsyncSession, board: Board, name: str = "Frontend", color: LabelColor = LabelColor.BLUE
+) -> Label:
+    label = Label(board_id=board.id, name=name, color=color, created_at=datetime.now(UTC))
+    db.add(label)
+    await db.flush()
+    await db.refresh(label)
+    return label

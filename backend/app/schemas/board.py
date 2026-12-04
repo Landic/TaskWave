@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from app.models import Role
 from app.models.board import DEFAULT_BOARD_BACKGROUND
 from app.schemas.card import ListWithCards
+from app.schemas.label import LabelOut
 from app.schemas.user import Email
 from app.schemas.workspace import UserPublic
 
@@ -82,3 +83,4 @@ class BoardPerson(BaseModel):
 class BoardDetail(BoardOut):
     lists: list[ListWithCards] = Field(description="Lists and cards that are not archived")
     members: list[BoardPerson]
+    labels: list[LabelOut] = Field(description="All labels of the board")

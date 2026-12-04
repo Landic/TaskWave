@@ -38,6 +38,13 @@ export function cardToPreview(card: Card): CardPreview {
     cover_color: card.cover_color,
     has_description: card.description.trim().length > 0,
     is_archived: card.is_archived,
+    label_ids: card.labels.map((label) => label.id),
+    member_ids: card.members.map((member) => member.id),
+    checklist_done: card.checklists.reduce(
+      (sum, checklist) => sum + checklist.items.filter((item) => item.is_done).length,
+      0,
+    ),
+    checklist_total: card.checklists.reduce((sum, checklist) => sum + checklist.items.length, 0),
   };
 }
 
@@ -205,6 +212,10 @@ export function useCreateCard(boardId: string) {
             cover_color: null,
             has_description: false,
             is_archived: false,
+            label_ids: [],
+            member_ids: [],
+            checklist_done: 0,
+            checklist_total: 0,
           },
         ],
       })),

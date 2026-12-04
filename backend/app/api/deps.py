@@ -14,6 +14,9 @@ from app.services.authz import (
     BoardAccess,
     BoardAction,
     CardAccess,
+    ChecklistAccess,
+    ChecklistItemAccess,
+    LabelAccess,
     ListAccess,
     WorkspaceAccess,
     WorkspaceAction,
@@ -106,5 +109,36 @@ def require_card(action: BoardAction, *, allow_anonymous: bool = False) -> Any:
 
     async def dependency(card_id: uuid.UUID, user: CurrentUser, db: DbSession) -> CardAccess:
         return await authz.get_card_access(db, card_id, user, action)
+
+    return Depends(dependency)
+
+
+def require_label(action: BoardAction) -> Any:
+    """Dependency: the label from the `label_id` path parameter, if the action is allowed."""
+
+    async def dependency(label_id: uuid.UUID, user: CurrentUser, db: DbSession) -> LabelAccess:
+        return await authz.get_label_access(db, label_id, user, action)
+
+    return Depends(dependency)
+
+
+def require_checklist(action: BoardAction) -> Any:
+    """Dependency: the checklist from the `checklist_id` path parameter."""
+
+    async def dependency(
+        checklist_id: uuid.UUID, user: CurrentUser, db: DbSession
+    ) -> ChecklistAccess:
+        return await authz.get_checklist_access(db, checklist_id, user, action)
+
+    return Depends(dependency)
+
+
+def require_checklist_item(action: BoardAction) -> Any:
+    """Dependency: the checklist item from the `item_id` path parameter."""
+
+    async def dependency(
+        item_id: uuid.UUID, user: CurrentUser, db: DbSession
+    ) -> ChecklistItemAccess:
+        return await authz.get_checklist_item_access(db, item_id, user, action)
 
     return Depends(dependency)

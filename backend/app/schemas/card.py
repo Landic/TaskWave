@@ -4,9 +4,15 @@ import uuid
 from datetime import datetime
 from typing import Annotated
 
-from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
 
 from app.models import Priority
+from app.schemas.anchor import Anchor
+from app.schemas.checklist import ChecklistOut
+from app.schemas.label import LabelOut
+from app.schemas.workspace import UserPublic
+
+__all__ = ["Anchor"]
 
 ListTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 CardTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
@@ -16,15 +22,6 @@ CoverColor = Annotated[str, StringConstraints(pattern=r"^#[0-9A-Fa-f]{6}$")]
 WipLimit = Annotated[int, Field(ge=1, le=1000)]
 # Must carry a timezone so every user sees the same moment
 DueDate = Annotated[AwareDatetime, Field(description="Date and time with a timezone offset")]
-
-
-class Anchor(BaseModel):
-    """Where to put the item: next to a neighbor. Neither field means "at the end"."""
-
-    before_id: uuid.UUID | None = Field(default=None, description="Place directly before this item")
-    after_id: uuid.UUID | None = Field(
-        default=None, description="Place directly after this item (wins over before_id)"
-    )
 
 
 class ListCreate(Anchor):
@@ -51,8 +48,14 @@ class ListOut(BaseModel):
     created_at: datetime
 
 
+# Responses always carry fields that have defaults: mark them required in the output schema
+_OUTPUT = ConfigDict(json_schema_serialization_defaults_required=True)
+
+
 class CardPreview(BaseModel):
     """A card as shown on the board."""
+
+    model_config = _OUTPUT
 
     id: uuid.UUID
     list_id: uuid.UUID
@@ -64,6 +67,10 @@ class CardPreview(BaseModel):
     cover_color: str | None
     has_description: bool
     is_archived: bool
+    label_ids: list[uuid.UUID] = Field(default_factory=list)
+    member_ids: list[uuid.UUID] = Field(default_factory=list, description="Assignees")
+    checklist_done: int = Field(default=0, description="Done items in all checklists")
+    checklist_total: int = 0
 
 
 class ListWithCards(ListOut):
@@ -90,6 +97,8 @@ class CardUpdate(BaseModel):
 
 
 class CardOut(BaseModel):
+    model_config = _OUTPUT
+
     id: uuid.UUID
     board_id: uuid.UUID
     list_id: uuid.UUID
@@ -105,6 +114,9 @@ class CardOut(BaseModel):
     created_by: uuid.UUID | None
     created_at: datetime
     updated_at: datetime
+    labels: list[LabelOut] = Field(default_factory=list)
+    members: list[UserPublic] = Field(default_factory=list, description="Assignees")
+    checklists: list[ChecklistOut] = Field(default_factory=list)
 
 
 class CardMove(Anchor):

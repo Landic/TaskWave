@@ -4,7 +4,7 @@ import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from sqlalchemy import ColumnElement, delete, func, or_, select
+from sqlalchemy import ColumnElement, and_, delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -31,6 +31,7 @@ from app.schemas.board import (
 )
 from app.schemas.card import ArchivedCard, ArchivedItems, CardPreview, ListWithCards
 from app.schemas.workspace import UserPublic
+from app.services import notifications as notification_service
 from app.services.authz import (
     BoardAccess,
     BoardAction,
@@ -40,7 +41,8 @@ from app.services.authz import (
     can_board,
     load_workspace,
 )
-from app.services.cards import card_preview
+from app.services.cards import card_preview, preview_extras
+from app.services.labels import add_default_labels, list_labels
 from app.services.lists import list_out
 
 
@@ -168,10 +170,11 @@ async def board_detail(db: AsyncSession, access: BoardAccess) -> BoardDetail:
         .where(Card.board_id == board.id, Card.is_archived.is_(False))
         .order_by(Card.position, Card.id)
     )
+    extras = await preview_extras(db, and_(Card.board_id == board.id, Card.is_archived.is_(False)))
     by_list: dict[uuid.UUID, list[CardPreview]] = {item.id: [] for item in lists}
     for card in cards:
         if card.list_id in by_list:
-            by_list[card.list_id].append(card_preview(card))
+            by_list[card.list_id].append(card_preview(card, extras.get(card.id)))
     summary = await board_out(db, access)
     return BoardDetail(
         **summary.model_dump(),
@@ -179,6 +182,7 @@ async def board_detail(db: AsyncSession, access: BoardAccess) -> BoardDetail:
             ListWithCards(**list_out(item).model_dump(), cards=by_list[item.id]) for item in lists
         ],
         members=await board_people(db, board),
+        labels=await list_labels(db, board.id),
     )
 
 
@@ -196,10 +200,11 @@ async def archived_items(db: AsyncSession, access: BoardAccess) -> ArchivedItems
         .where(Card.board_id == board_id, Card.is_archived.is_(True))
         .order_by(Card.archived_at.desc(), Card.id)
     )
+    extras = await preview_extras(db, and_(Card.board_id == board_id, Card.is_archived.is_(True)))
     return ArchivedItems(
         lists=[list_out(item) for item in lists],
         cards=[
-            ArchivedCard(**card_preview(card).model_dump(), list_title=title)
+            ArchivedCard(**card_preview(card, extras.get(card.id)).model_dump(), list_title=title)
             for card, title in cards
         ],
     )
@@ -228,6 +233,8 @@ async def create(
         created_by=user.id,
     )
     db.add(board)
+    await db.flush()
+    add_default_labels(db, board)
     await db.commit()
     await db.refresh(board)
     return _to_out(board, access.workspace.name, access.role, user, is_favorite=False)
@@ -348,7 +355,7 @@ async def _get_member(db: AsyncSession, board_id: uuid.UUID, user_id: uuid.UUID)
 
 
 async def add_member(
-    db: AsyncSession, access: BoardAccess, email: str, role: Role
+    db: AsyncSession, access: BoardAccess, actor: User, email: str, role: Role
 ) -> BoardMemberOut:
     _check_board_role(access, None, role)
     user = await db.scalar(select(User).where(User.email == email.lower()))
@@ -358,6 +365,18 @@ async def add_member(
         raise ConflictError("This user is already a board member", code="already_member")
     member = BoardMember(board_id=access.board.id, user_id=user.id, role=role)
     db.add(member)
+    notification_service.notify(
+        db,
+        user_ids=[user.id],
+        type_="board.added",
+        actor=actor,
+        payload={
+            "board_id": str(access.board.id),
+            "board_title": access.board.title,
+            "workspace_id": str(access.board.workspace_id),
+            "role": role.value,
+        },
+    )
     await db.commit()
     await db.refresh(member, ["added_at"])
     member.user = user

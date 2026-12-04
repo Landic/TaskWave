@@ -28,12 +28,19 @@ _COMMITTED = "committed_events"
 
 @dataclass(frozen=True, slots=True)
 class DomainEvent:
+    """An event for the `board:{board_id}` channel, or for `user:{user_id}` (notifications)."""
+
     type: str
-    board_id: uuid.UUID
+    board_id: uuid.UUID | None
     actor_id: uuid.UUID | None
     data: dict[str, Any]
     client_mutation_id: str | None = field(default_factory=client_mutation_id_var.get)
     ts: datetime = field(default_factory=lambda: datetime.now(UTC))
+    user_id: uuid.UUID | None = None
+
+    @property
+    def channel(self) -> str:
+        return f"user:{self.user_id}" if self.user_id else f"board:{self.board_id}"
 
 
 Publisher = Callable[[Sequence[DomainEvent]], Awaitable[None]]
@@ -41,7 +48,7 @@ Publisher = Callable[[Sequence[DomainEvent]], Awaitable[None]]
 
 async def _log_only(events: Sequence[DomainEvent]) -> None:
     for item in events:
-        logger.debug("event %s board=%s", item.type, item.board_id)
+        logger.debug("event %s %s", item.type, item.channel)
 
 
 _publisher: Publisher = _log_only
@@ -62,6 +69,19 @@ def add_event(
 ) -> None:
     db.sync_session.info.setdefault(_PENDING, []).append(
         DomainEvent(type_, board_id, actor_id, data)
+    )
+
+
+def add_user_event(
+    db: AsyncSession,
+    type_: str,
+    user_id: uuid.UUID,
+    actor_id: uuid.UUID | None,
+    data: dict[str, Any],
+) -> None:
+    """An event only for one user (their notifications), on the `user:{id}` channel."""
+    db.sync_session.info.setdefault(_PENDING, []).append(
+        DomainEvent(type_, None, actor_id, data, user_id=user_id)
     )
 
 

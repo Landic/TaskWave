@@ -25,6 +25,9 @@ from app.models import (
     BoardList,
     BoardMember,
     Card,
+    Checklist,
+    ChecklistItem,
+    Label,
     Role,
     User,
     Workspace,
@@ -289,3 +292,69 @@ async def get_card_access(
         raise card_not_found()
     board = await db.get(Board, card.board_id)
     return CardAccess(card, await _board_access(db, board, user, action, card_not_found()))
+
+
+@dataclass(frozen=True, slots=True)
+class LabelAccess:
+    label: Label
+    board: BoardAccess
+
+
+@dataclass(frozen=True, slots=True)
+class ChecklistAccess:
+    checklist: Checklist
+    card: Card
+    board: BoardAccess
+
+
+@dataclass(frozen=True, slots=True)
+class ChecklistItemAccess:
+    item: ChecklistItem
+    checklist: Checklist
+    card: Card
+    board: BoardAccess
+
+
+def label_not_found() -> NotFoundError:
+    return NotFoundError("Label not found", code="label_not_found")
+
+
+def checklist_not_found() -> NotFoundError:
+    return NotFoundError("Checklist not found", code="checklist_not_found")
+
+
+def checklist_item_not_found() -> NotFoundError:
+    return NotFoundError("Checklist item not found", code="checklist_item_not_found")
+
+
+async def get_label_access(
+    db: AsyncSession, label_id: uuid.UUID, user: User | None, action: BoardAction
+) -> LabelAccess:
+    label = await db.get(Label, label_id)
+    if label is None:
+        raise label_not_found()
+    board = await db.get(Board, label.board_id)
+    return LabelAccess(label, await _board_access(db, board, user, action, label_not_found()))
+
+
+async def get_checklist_access(
+    db: AsyncSession, checklist_id: uuid.UUID, user: User | None, action: BoardAction
+) -> ChecklistAccess:
+    checklist = await db.get(Checklist, checklist_id)
+    card = await db.get(Card, checklist.card_id) if checklist else None
+    if checklist is None or card is None:
+        raise checklist_not_found()
+    board = await db.get(Board, card.board_id)
+    return ChecklistAccess(
+        checklist, card, await _board_access(db, board, user, action, checklist_not_found())
+    )
+
+
+async def get_checklist_item_access(
+    db: AsyncSession, item_id: uuid.UUID, user: User | None, action: BoardAction
+) -> ChecklistItemAccess:
+    item = await db.get(ChecklistItem, item_id)
+    if item is None:
+        raise checklist_item_not_found()
+    checklist = await get_checklist_access(db, item.checklist_id, user, action)
+    return ChecklistItemAccess(item, checklist.checklist, checklist.card, checklist.board)

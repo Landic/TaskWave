@@ -14,8 +14,10 @@ from app.schemas.board import (
     BoardUpdate,
 )
 from app.schemas.card import ArchivedItems, ListCreate, ListOut
+from app.schemas.label import LabelCreate, LabelOut
 from app.services import activity as activity_service
 from app.services import boards as board_service
+from app.services import labels as label_service
 from app.services import lists as list_service
 from app.services.authz import BoardAccess, BoardAction
 
@@ -137,9 +139,9 @@ async def list_members(access: Viewer, db: DbSession) -> list[BoardMemberOut]:
     summary="Give an existing user access to this board",
 )
 async def add_member(
-    payload: BoardMemberAdd, access: MemberManager, db: DbSession
+    payload: BoardMemberAdd, access: MemberManager, user: CurrentUser, db: DbSession
 ) -> BoardMemberOut:
-    return await board_service.add_member(db, access, payload.email, payload.role)
+    return await board_service.add_member(db, access, user, payload.email, payload.role)
 
 
 @router.patch(
@@ -163,3 +165,24 @@ async def remove_member(
 ) -> Response:
     await board_service.remove_member(db, access, user, user_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(
+    "/{board_id}/labels",
+    response_model=list[LabelOut],
+    summary="Labels of the board (public boards are readable without signing in)",
+)
+async def list_labels(access: PublicViewer, db: DbSession) -> list[LabelOut]:
+    return await label_service.list_labels(db, access.board.id)
+
+
+@router.post(
+    "/{board_id}/labels",
+    response_model=LabelOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create a label (the name may be empty: a color-only label)",
+)
+async def create_label(
+    payload: LabelCreate, access: Editor, user: CurrentUser, db: DbSession
+) -> LabelOut:
+    return await label_service.create(db, access, user, payload)

@@ -96,6 +96,7 @@ export function makeBoardDetail(
         role: board.my_role,
       },
     ],
+    labels: [],
     ...overrides,
   };
 }
@@ -112,6 +113,10 @@ export function makeCard(overrides: Partial<CardPreview> = {}): CardPreview {
     cover_color: null,
     has_description: false,
     is_archived: false,
+    label_ids: [],
+    member_ids: [],
+    checklist_done: 0,
+    checklist_total: 0,
     ...overrides,
   };
 }

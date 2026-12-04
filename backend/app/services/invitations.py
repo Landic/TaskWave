@@ -11,6 +11,7 @@ from app.core.errors import GoneError, NotFoundError, PermissionDeniedError
 from app.core.security import generate_secret_token, hash_token
 from app.models import Invitation, Role, User, Workspace, WorkspaceMember
 from app.schemas.workspace import InvitationOut, InvitationPreview, MemberAddResult, WorkspaceRef
+from app.services import notifications as notification_service
 from app.services import workspaces as workspace_service
 from app.services.authz import WorkspaceAccess, can_assign_role, load_workspace
 
@@ -90,6 +91,17 @@ async def invite_by_email(
     user = await db.scalar(select(User).where(User.email == email.lower()))
     if user is not None:
         member = await workspace_service.add_member(db, access.workspace.id, user, role)
+        notification_service.notify(
+            db,
+            user_ids=[user.id],
+            type_="workspace.added",
+            actor=actor,
+            payload={
+                "workspace_id": str(access.workspace.id),
+                "workspace_name": access.workspace.name,
+                "role": role.value,
+            },
+        )
         await db.commit()
         return MemberAddResult(status="added", member=workspace_service.member_to_out(member))
 
@@ -157,6 +169,29 @@ async def _join(db: AsyncSession, invitation: Invitation, user: User) -> None:
     # Accepting while already a member keeps the current role
     if await db.get(WorkspaceMember, (invitation.workspace_id, user.id)) is None:
         await workspace_service.add_member(db, invitation.workspace_id, user, invitation.role)
+        await _notify_managers(db, invitation, user)
+
+
+async def _notify_managers(db: AsyncSession, invitation: Invitation, user: User) -> None:
+    """Tells the workspace owners and admins that someone joined by invitation."""
+    workspace = await load_workspace(db, invitation.workspace_id)
+    managers = await db.scalars(
+        select(WorkspaceMember.user_id).where(
+            WorkspaceMember.workspace_id == workspace.id,
+            WorkspaceMember.role.in_([Role.OWNER, Role.ADMIN]),
+        )
+    )
+    notification_service.notify(
+        db,
+        user_ids=list(managers),
+        type_="workspace.joined",
+        actor=user,
+        payload={
+            "workspace_id": str(workspace.id),
+            "workspace_name": workspace.name,
+            "role": invitation.role.value,
+        },
+    )
 
 
 async def accept(db: AsyncSession, token: str, user: User) -> Workspace:
