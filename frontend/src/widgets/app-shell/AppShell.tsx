@@ -10,6 +10,7 @@ import { IconButton } from '@/shared/ui/IconButton';
 import { Logo } from '@/shared/ui/Logo';
 import { CreateMenu, ThemeToggle, UserMenu } from '@/widgets/app-shell/HeaderActions';
 import { HeaderSearch } from '@/widgets/app-shell/HeaderSearch';
+import { KeyboardShortcuts } from '@/widgets/app-shell/KeyboardShortcuts';
 
 interface AppShellProps {
   /** Workspace navigation: a column on desktop, a slide-out drawer on small screens */
@@ -77,6 +78,7 @@ export function AppShell({ sidebar, children, workspaceId, fitViewport = false }
       </div>
 
       <CreateDialogs />
+      <KeyboardShortcuts />
       {sidebar && (
         <Drawer open={drawerOpen} onClose={() => setDrawerPath(null)} label="Navigation">
           {sidebar}

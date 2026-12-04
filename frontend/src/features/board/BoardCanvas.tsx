@@ -14,6 +14,8 @@ import { ListColumn } from '@/features/board/ListColumn';
 import { useBoardDnd, type Column } from '@/features/board/useBoardDnd';
 import { useBoardFilters, useNow } from '@/features/board/useBoardFilters';
 import type { BoardDetail } from '@/shared/api/types';
+import { useHotkey } from '@/shared/lib/hotkeys';
+import { prefersReducedMotion } from '@/shared/lib/motion';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { Skeleton } from '@/shared/ui/Skeleton';
 
@@ -105,7 +107,10 @@ export function BoardCanvas({ board, canEdit, userId }: BoardCanvasProps) {
     const section = scroller?.querySelectorAll<HTMLElement>(':scope > section')[index];
     if (!scroller || !section) return;
     setCurrent(index);
-    scroller.scrollTo?.({ left: section.offsetLeft - 16, behavior: 'smooth' });
+    scroller.scrollTo?.({
+      left: section.offsetLeft - 16,
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    });
   }, []);
 
   const dnd = useBoardDnd(board, filtered, (listId) =>
@@ -117,6 +122,23 @@ export function BoardCanvas({ board, canEdit, userId }: BoardCanvasProps) {
   // Lists can disappear (archived, deleted): keep the current tab in range
   const currentIndex = Math.max(0, Math.min(current, columns.length - 1));
   const currentColumn = columns[currentIndex];
+
+  // "n": a new card in the list that has focus, else in the current list
+  useHotkey(
+    'n',
+    () => {
+      const sections = scrollerRef.current?.querySelectorAll<HTMLElement>(':scope > section');
+      const focused = sections
+        ? [...sections].findIndex((section) => section.contains(document.activeElement))
+        : -1;
+      const index = focused >= 0 ? focused : currentIndex;
+      const column = columns[index];
+      if (!column) return;
+      showList(index);
+      setComposer((value) => ({ listId: column.list.id, signal: (value?.signal ?? 0) + 1 }));
+    },
+    canEdit && columns.length > 0,
+  );
 
   // Mobile: the list in view is the current tab
   const onScroll = useCallback(() => {

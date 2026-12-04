@@ -58,7 +58,7 @@ describe('app shell', () => {
 
     await screen.findByRole('heading', { name: 'Hi, Anna' });
     expect(screen.getByRole('link', { name: 'TaskWave home' })).toHaveAttribute('href', '/');
-    expect(screen.getByRole('searchbox', { name: 'Search cards' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Search cards' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Switch to dark theme' }));
     expect(document.documentElement).toHaveClass('dark');

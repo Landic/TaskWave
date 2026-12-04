@@ -1,11 +1,22 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { FolderPlus, LayoutGrid, LogOut, Monitor, Moon, Plus, Sun, UserRound } from 'lucide-react';
+import {
+  FolderPlus,
+  Keyboard,
+  LayoutGrid,
+  LogOut,
+  Monitor,
+  Moon,
+  Plus,
+  Sun,
+  UserRound,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { logout } from '@/features/auth/session';
 import { useCurrentUser } from '@/features/auth/sessionStore';
 import { useCreateDialogs } from '@/features/workspaces/createDialogStore';
+import { useShortcutsDialog } from '@/widgets/app-shell/shortcutsStore';
 import { useResolvedTheme, useThemeStore, type ThemePreference } from '@/shared/lib/theme';
 import { Avatar } from '@/shared/ui/Avatar';
 import { Button } from '@/shared/ui/Button';
@@ -79,6 +90,7 @@ export function UserMenu() {
   const setPreference = useThemeStore((state) => state.setPreference);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const openShortcuts = useShortcutsDialog((state) => state.setOpen);
 
   const signOut = async () => {
     try {
@@ -105,6 +117,11 @@ export function UserMenu() {
       onSelect: () => setPreference(option.value),
     })),
     { kind: 'separator' },
+    {
+      label: 'Keyboard shortcuts',
+      icon: <Keyboard className="size-4" />,
+      onSelect: () => openShortcuts(true),
+    },
     { label: 'Sign out', icon: <LogOut className="size-4" />, onSelect: () => void signOut() },
   ];
 
