@@ -11,6 +11,7 @@ from app.core.db import engine
 from app.core.errors import register_error_handlers
 from app.core.logging import REQUEST_ID_HEADER, RequestIdMiddleware, setup_logging
 from app.core.redis import close_redis
+from app.core.upload_limit import UploadLimitMiddleware
 
 
 @asynccontextmanager
@@ -34,6 +35,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
 
+    # Innermost of the middlewares, so its 413 answers still get CORS headers
+    app.add_middleware(
+        UploadLimitMiddleware,
+        limits=[
+            (r"/api/v1/cards/[^/]+/attachments", lambda: get_settings().max_attachment_bytes),
+            (r"/api/v1/users/me/avatar", lambda: get_settings().max_avatar_bytes),
+        ],
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

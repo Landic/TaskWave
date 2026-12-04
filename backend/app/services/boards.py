@@ -44,6 +44,7 @@ from app.services.authz import (
 from app.services.cards import card_preview, preview_extras
 from app.services.labels import add_default_labels, list_labels
 from app.services.lists import list_out
+from app.storage.cleanup import delete_card_files
 
 
 async def _favorite_ids(
@@ -256,6 +257,7 @@ async def update(db: AsyncSession, access: BoardAccess, payload: BoardUpdate) ->
 
 
 async def delete_board(db: AsyncSession, access: BoardAccess) -> None:
+    await delete_card_files(db, Card.board_id == access.board.id)
     await db.delete(access.board)
     await db.commit()
 

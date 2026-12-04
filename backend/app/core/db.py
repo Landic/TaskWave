@@ -50,6 +50,10 @@ async def get_db() -> AsyncIterator[AsyncSession]:
 
     Domain events of committed transactions are published when the request is done.
     """
+    # Imported here: the storage cleanup depends on the models, which depend on this module
+    from app.storage.cleanup import delete_committed_files
+
     async with SessionLocal() as session:
         yield session
         await publish_committed(session)
+        await delete_committed_files(session)

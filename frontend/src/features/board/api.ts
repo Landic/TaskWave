@@ -45,6 +45,8 @@ export function cardToPreview(card: Card): CardPreview {
       0,
     ),
     checklist_total: card.checklists.reduce((sum, checklist) => sum + checklist.items.length, 0),
+    comments_count: card.comments_count,
+    attachments_count: card.attachments.length,
   };
 }
 
@@ -216,6 +218,8 @@ export function useCreateCard(boardId: string) {
             member_ids: [],
             checklist_done: 0,
             checklist_total: 0,
+            comments_count: 0,
+            attachments_count: 0,
           },
         ],
       })),

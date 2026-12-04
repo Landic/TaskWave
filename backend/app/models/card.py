@@ -78,8 +78,10 @@ class Card(UUIDPkMixin, CreatedAtMixin, Base):
     position: Mapped[float] = mapped_column(Float)
     due_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     priority: Mapped[Priority | None] = mapped_column(PriorityType)
-    # An image attachment (set with attachments) or a palette color
-    cover_url: Mapped[str | None] = mapped_column(String(500))
+    # The cover is an image attachment of the card or a palette color (one at a time)
+    cover_attachment_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("attachments.id", ondelete="SET NULL", use_alter=True)
+    )
     cover_color: Mapped[str | None] = mapped_column(String(7))
     is_archived: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

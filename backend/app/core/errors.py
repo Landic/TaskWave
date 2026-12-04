@@ -130,3 +130,15 @@ def register_error_handlers(app: FastAPI) -> None:
     )
     app.add_exception_handler(StarletteHTTPException, cast(ExceptionHandler, _http_error_handler))
     app.add_exception_handler(Exception, _unhandled_error_handler)
+
+
+class PayloadTooLargeError(AppError):
+    status_code = status.HTTP_413_CONTENT_TOO_LARGE
+    code = "file_too_large"
+    message = "The file is too large"
+
+
+class UnsupportedMediaTypeError(AppError):
+    status_code = status.HTTP_415_UNSUPPORTED_MEDIA_TYPE
+    code = "unsupported_file_type"
+    message = "This file type is not allowed"

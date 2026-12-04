@@ -1,10 +1,13 @@
 from fastapi import APIRouter
 
 from app.api.v1 import (
+    attachments,
     auth,
+    avatars,
     boards,
     cards,
     checklists,
+    comments,
     invitations,
     labels,
     lists,
@@ -24,3 +27,6 @@ api_router.include_router(invitations.router)
 api_router.include_router(labels.router)
 api_router.include_router(checklists.router)
 api_router.include_router(notifications.router)
+api_router.include_router(comments.router)
+api_router.include_router(attachments.router)
+api_router.include_router(avatars.router)

@@ -11,11 +11,13 @@ from app.core.security import decode_access_token
 from app.models import User
 from app.services import authz
 from app.services.authz import (
+    AttachmentAccess,
     BoardAccess,
     BoardAction,
     CardAccess,
     ChecklistAccess,
     ChecklistItemAccess,
+    CommentAccess,
     LabelAccess,
     ListAccess,
     WorkspaceAccess,
@@ -140,5 +142,25 @@ def require_checklist_item(action: BoardAction) -> Any:
         item_id: uuid.UUID, user: CurrentUser, db: DbSession
     ) -> ChecklistItemAccess:
         return await authz.get_checklist_item_access(db, item_id, user, action)
+
+    return Depends(dependency)
+
+
+def require_comment(action: BoardAction) -> Any:
+    """Dependency: the comment from the `comment_id` path parameter."""
+
+    async def dependency(comment_id: uuid.UUID, user: CurrentUser, db: DbSession) -> CommentAccess:
+        return await authz.get_comment_access(db, comment_id, user, action)
+
+    return Depends(dependency)
+
+
+def require_attachment(action: BoardAction) -> Any:
+    """Dependency: the attachment from the `attachment_id` path parameter."""
+
+    async def dependency(
+        attachment_id: uuid.UUID, user: CurrentUser, db: DbSession
+    ) -> AttachmentAccess:
+        return await authz.get_attachment_access(db, attachment_id, user, action)
 
     return Depends(dependency)

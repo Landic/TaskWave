@@ -12,6 +12,7 @@ from app.schemas.card import Anchor, ListCreate, ListOut, ListUpdate
 from app.services import activity
 from app.services.authz import BoardAccess, ListAccess
 from app.services.ordering import AnchorError, Placement, insertion_index, place
+from app.storage.cleanup import delete_card_files
 
 
 def invalid_anchor() -> AppError:
@@ -171,5 +172,6 @@ async def delete_list(db: AsyncSession, access: ListAccess, user: User) -> None:
         payload={"list": board_list.title, "cards": cards or 0},
     )
     add_event(db, "list.deleted", board_list.board_id, user.id, {"list_id": str(board_list.id)})
+    await delete_card_files(db, Card.list_id == board_list.id)
     await db.delete(board_list)
     await db.commit()

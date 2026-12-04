@@ -15,6 +15,9 @@ dependencies = [
     "redis>=5.2",
     "pyjwt>=2.10",
     "bcrypt>=4.2",
+    "python-multipart>=0.0.20",
+    # FastAPI 0.165 telemetry calls the logs API with the pre-1.46 signature
+    "opentelemetry-api<1.46",
 ]
 
 [project.optional-dependencies]

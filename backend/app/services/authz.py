@@ -21,12 +21,14 @@ from app.core.errors import (
     UnauthorizedError,
 )
 from app.models import (
+    Attachment,
     Board,
     BoardList,
     BoardMember,
     Card,
     Checklist,
     ChecklistItem,
+    Comment,
     Label,
     Role,
     User,
@@ -358,3 +360,54 @@ async def get_checklist_item_access(
         raise checklist_item_not_found()
     checklist = await get_checklist_access(db, item.checklist_id, user, action)
     return ChecklistItemAccess(item, checklist.checklist, checklist.card, checklist.board)
+
+
+@dataclass(frozen=True, slots=True)
+class CommentAccess:
+    comment: Comment
+    card: Card
+    board: BoardAccess
+
+
+@dataclass(frozen=True, slots=True)
+class AttachmentAccess:
+    attachment: Attachment
+    card: Card
+    board: BoardAccess
+
+
+def comment_not_found() -> NotFoundError:
+    return NotFoundError("Comment not found", code="comment_not_found")
+
+
+def attachment_not_found() -> NotFoundError:
+    return NotFoundError("Attachment not found", code="attachment_not_found")
+
+
+async def _card_board(db: AsyncSession, card_id: uuid.UUID) -> tuple[Card | None, Board | None]:
+    card = await db.get(Card, card_id)
+    return card, (await db.get(Board, card.board_id) if card else None)
+
+
+async def get_comment_access(
+    db: AsyncSession, comment_id: uuid.UUID, user: User | None, action: BoardAction
+) -> CommentAccess:
+    comment = await db.get(Comment, comment_id)
+    if comment is None:
+        raise comment_not_found()
+    card, board = await _card_board(db, comment.card_id)
+    access = await _board_access(db, board, user, action, comment_not_found())
+    assert card is not None  # noqa: S101 - the board exists, so does the card
+    return CommentAccess(comment, card, access)
+
+
+async def get_attachment_access(
+    db: AsyncSession, attachment_id: uuid.UUID, user: User | None, action: BoardAction
+) -> AttachmentAccess:
+    attachment = await db.get(Attachment, attachment_id)
+    if attachment is None:
+        raise attachment_not_found()
+    card, board = await _card_board(db, attachment.card_id)
+    access = await _board_access(db, board, user, action, attachment_not_found())
+    assert card is not None  # noqa: S101 - the board exists, so does the card
+    return AttachmentAccess(attachment, card, access)

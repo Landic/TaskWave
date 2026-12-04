@@ -40,6 +40,12 @@ class Settings(BaseSettings):
 
     log_level: str = "INFO"
 
+    # Files: a docker volume in development and production
+    upload_dir: str = "/data/uploads"
+    max_attachment_bytes: int = 10 * 1024 * 1024
+    max_avatar_bytes: int = 2 * 1024 * 1024
+    max_attachments_per_card: int = 100
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:

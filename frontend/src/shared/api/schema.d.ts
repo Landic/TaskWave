@@ -130,6 +130,24 @@ export interface paths {
         patch: operations["update_me_api_v1_users_me_patch"];
         trace?: never;
     };
+    "/api/v1/users/me/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload a profile picture (PNG, JPEG, GIF or WebP up to 2 MB) */
+        post: operations["upload_avatar_api_v1_users_me_avatar_post"];
+        /** Remove the profile picture */
+        delete: operations["delete_avatar_api_v1_users_me_avatar_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces": {
         parameters: {
             query?: never;
@@ -573,6 +591,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cards/{card_id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Comments, newest first (cursor pagination) */
+        get: operations["list_comments_api_v1_cards__card_id__comments_get"];
+        put?: never;
+        /** Add a comment; mentioned board members are notified */
+        post: operations["create_comment_api_v1_cards__card_id__comments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cards/{card_id}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Attachments, newest first */
+        get: operations["list_attachments_api_v1_cards__card_id__attachments_get"];
+        put?: never;
+        /** Upload a file up to 10 MB (images, PDF, text, office documents, archives) */
+        post: operations["upload_attachment_api_v1_cards__card_id__attachments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/invitations/{token}": {
         parameters: {
             query?: never;
@@ -732,6 +786,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/comments/{comment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete your comment (admins and owners: any comment) */
+        delete: operations["delete_comment_api_v1_comments__comment_id__delete"];
+        options?: never;
+        head?: never;
+        /** Edit your comment */
+        patch: operations["update_comment_api_v1_comments__comment_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/attachments/{attachment_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download (a signed link from `url` works without signing in) */
+        get: operations["download_attachment_api_v1_attachments__attachment_id__download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attachments/{attachment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete your attachment (admins and owners: any attachment) */
+        delete: operations["delete_attachment_api_v1_attachments__attachment_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/avatars/{user_id}/{filename}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A profile picture (public; the name is unguessable and changes on upload) */
+        get: operations["get_avatar_api_v1_avatars__user_id___filename__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -796,7 +919,10 @@ export interface components {
             /** Due Date */
             due_date: string | null;
             priority: components["schemas"]["Priority"] | null;
-            /** Cover Url */
+            /**
+             * Cover Url
+             * @description Signed link of the cover image
+             */
             cover_url: string | null;
             /** Cover Color */
             cover_color: string | null;
@@ -822,6 +948,16 @@ export interface components {
              * @default 0
              */
             checklist_total: number;
+            /**
+             * Comments Count
+             * @default 0
+             */
+            comments_count: number;
+            /**
+             * Attachments Count
+             * @default 0
+             */
+            attachments_count: number;
             /** List Title */
             list_title: string;
         };
@@ -831,6 +967,44 @@ export interface components {
             lists: components["schemas"]["ListOut"][];
             /** Cards */
             cards: components["schemas"]["ArchivedCard"][];
+        };
+        /** AttachmentOut */
+        AttachmentOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Card Id
+             * Format: uuid
+             */
+            card_id: string;
+            /** Filename */
+            filename: string;
+            /**
+             * Size
+             * @description Bytes
+             */
+            size: number;
+            /** Content Type */
+            content_type: string;
+            /**
+             * Is Image
+             * @description Can be shown inline and used as the card cover
+             */
+            is_image: boolean;
+            /**
+             * Url
+             * @description Signed download link, valid for at least a day
+             */
+            url: string;
+            uploaded_by: components["schemas"]["UserPublic"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** BoardCreate */
         BoardCreate: {
@@ -1018,6 +1192,24 @@ export interface components {
              */
             is_archived?: boolean | null;
         };
+        /** Body_upload_attachment_api_v1_cards__card_id__attachments_post */
+        Body_upload_attachment_api_v1_cards__card_id__attachments_post: {
+            /**
+             * File
+             * Format: binary
+             * @description The file (multipart field `file`)
+             */
+            file: string;
+        };
+        /** Body_upload_avatar_api_v1_users_me_avatar_post */
+        Body_upload_avatar_api_v1_users_me_avatar_post: {
+            /**
+             * File
+             * Format: binary
+             * @description The image (multipart field `file`)
+             */
+            file: string;
+        };
         /**
          * CardChecklists
          * @description Every checklist of the card after a change, so clients can replace them in one go.
@@ -1110,8 +1302,13 @@ export interface components {
             /** Due Date */
             due_date: string | null;
             priority: components["schemas"]["Priority"] | null;
-            /** Cover Url */
+            /**
+             * Cover Url
+             * @description Signed link of the cover image
+             */
             cover_url: string | null;
+            /** Cover Attachment Id */
+            cover_attachment_id: string | null;
             /** Cover Color */
             cover_color: string | null;
             /** Is Archived */
@@ -1139,6 +1336,16 @@ export interface components {
             members: components["schemas"]["UserPublic"][];
             /** Checklists */
             checklists: components["schemas"]["ChecklistOut"][];
+            /**
+             * Attachments
+             * @description Newest first
+             */
+            attachments: components["schemas"]["AttachmentOut"][];
+            /**
+             * Comments Count
+             * @default 0
+             */
+            comments_count: number;
         };
         /**
          * CardPreview
@@ -1162,7 +1369,10 @@ export interface components {
             /** Due Date */
             due_date: string | null;
             priority: components["schemas"]["Priority"] | null;
-            /** Cover Url */
+            /**
+             * Cover Url
+             * @description Signed link of the cover image
+             */
             cover_url: string | null;
             /** Cover Color */
             cover_color: string | null;
@@ -1188,10 +1398,20 @@ export interface components {
              * @default 0
              */
             checklist_total: number;
+            /**
+             * Comments Count
+             * @default 0
+             */
+            comments_count: number;
+            /**
+             * Attachments Count
+             * @default 0
+             */
+            attachments_count: number;
         };
         /**
          * CardUpdate
-         * @description Only the sent fields change. `null` clears due_date, priority and cover_color.
+         * @description Only the sent fields change. `null` clears due_date, priority and the cover fields.
          */
         CardUpdate: {
             /** Title */
@@ -1201,8 +1421,16 @@ export interface components {
             /** Due Date */
             due_date?: string | null;
             priority?: components["schemas"]["Priority"] | null;
-            /** Cover Color */
+            /**
+             * Cover Color
+             * @description A color cover; replaces an image cover
+             */
             cover_color?: string | null;
+            /**
+             * Cover Attachment Id
+             * @description An image attachment of the card as the cover; replaces a color
+             */
+            cover_attachment_id?: string | null;
             /**
              * Is Archived
              * @description Archive or restore the card
@@ -1323,6 +1551,62 @@ export interface components {
             after_id?: string | null;
             /** Title */
             title?: string | null;
+        };
+        /** CommentCreate */
+        CommentCreate: {
+            /**
+             * Text
+             * @description Markdown; mentions are written as `@[Name](user:<uuid>)`
+             */
+            text: string;
+        };
+        /** CommentOut */
+        CommentOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Card Id
+             * Format: uuid
+             */
+            card_id: string;
+            /** @description null if the account no longer exists */
+            author: components["schemas"]["UserPublic"] | null;
+            /** Text */
+            text: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Edited At
+             * @description Set when the text was changed
+             */
+            edited_at: string | null;
+        };
+        /** CommentPage */
+        CommentPage: {
+            /**
+             * Items
+             * @description Newest first
+             */
+            items: components["schemas"]["CommentOut"][];
+            /**
+             * Next Cursor
+             * @description Pass as `cursor` for older comments
+             */
+            next_cursor: string | null;
+        };
+        /** CommentUpdate */
+        CommentUpdate: {
+            /**
+             * Text
+             * @description Markdown; mentions are written as `@[Name](user:<uuid>)`
+             */
+            text: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -2038,6 +2322,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_avatar_api_v1_users_me_avatar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_avatar_api_v1_users_me_avatar_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description The file is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_avatar_api_v1_users_me_avatar_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"];
                 };
             };
         };
@@ -3404,6 +3755,155 @@ export interface operations {
             };
         };
     };
+    list_comments_api_v1_cards__card_id__comments_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_comment_api_v1_cards__card_id__comments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_attachments_api_v1_cards__card_id__attachments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_attachment_api_v1_cards__card_id__attachments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_attachment_api_v1_cards__card_id__attachments_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentOut"];
+                };
+            };
+            /** @description The file is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     preview_invitation_api_v1_invitations__token__get: {
         parameters: {
             query?: never;
@@ -3764,6 +4264,165 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_comment_api_v1_comments__comment_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                comment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_comment_api_v1_comments__comment_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                comment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_attachment_api_v1_attachments__attachment_id__download_get: {
+        parameters: {
+            query?: {
+                expires?: number | null;
+                sig?: string | null;
+            };
+            header?: never;
+            path: {
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_attachment_api_v1_attachments__attachment_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_avatar_api_v1_avatars__user_id___filename__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+                filename: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": unknown;
                 };
             };
             /** @description Validation Error */

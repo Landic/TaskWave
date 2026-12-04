@@ -8,9 +8,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.errors import AppError, ConflictError, NotFoundError, PermissionDeniedError
-from app.models import Role, User, Workspace, WorkspaceMember
+from app.models import Board, Card, Role, User, Workspace, WorkspaceMember
 from app.schemas.workspace import MemberOut, UserPublic, WorkspaceOut
 from app.services.authz import WorkspaceAccess, can_assign_role
+from app.storage.cleanup import delete_card_files
 
 PERSONAL_WORKSPACE_NAME = "Personal"
 
@@ -87,6 +88,9 @@ async def rename(db: AsyncSession, access: WorkspaceAccess, name: str) -> Worksp
 async def delete_workspace(db: AsyncSession, access: WorkspaceAccess) -> None:
     if access.workspace.is_personal:
         raise personal_workspace_error()
+    await delete_card_files(
+        db, Card.board_id.in_(select(Board.id).where(Board.workspace_id == access.workspace.id))
+    )
     await db.delete(access.workspace)
     await db.commit()
 

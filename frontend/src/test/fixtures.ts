@@ -117,6 +117,8 @@ export function makeCard(overrides: Partial<CardPreview> = {}): CardPreview {
     member_ids: [],
     checklist_done: 0,
     checklist_total: 0,
+    comments_count: 0,
+    attachments_count: 0,
     ...overrides,
   };
 }

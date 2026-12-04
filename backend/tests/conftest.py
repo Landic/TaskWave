@@ -7,6 +7,7 @@ Tests run against real PostgreSQL and Redis (see docker compose):
 """
 
 import os
+import tempfile
 from collections.abc import AsyncIterator, Callable, Iterator, Sequence
 
 # Environment settings must be set before the application is imported.
@@ -18,6 +19,8 @@ os.environ.setdefault(
 os.environ.setdefault("TEST_REDIS_URL", "redis://localhost:6380/15")
 os.environ["DATABASE_URL"] = os.environ["TEST_DATABASE_URL"]
 os.environ["REDIS_URL"] = os.environ["TEST_REDIS_URL"]
+# Uploaded files of the test run (the directory is removed by the OS temp cleanup)
+os.environ["UPLOAD_DIR"] = tempfile.mkdtemp(prefix="taskwave-uploads-")
 
 import asyncpg
 import pytest
@@ -34,6 +37,7 @@ from app.core.db import get_db
 from app.core.events import DomainEvent, publish_committed, set_publisher
 from app.core.redis import get_redis
 from app.main import create_app
+from app.storage.cleanup import delete_committed_files
 
 TEST_DATABASE_URL = os.environ["TEST_DATABASE_URL"]
 BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -106,6 +110,7 @@ def app(db: AsyncSession, redis: Redis) -> FastAPI:
     async def _get_db() -> AsyncIterator[AsyncSession]:
         yield db
         await publish_committed(db)
+        await delete_committed_files(db)
 
     application.dependency_overrides[get_db] = _get_db
     application.dependency_overrides[get_redis] = lambda: redis

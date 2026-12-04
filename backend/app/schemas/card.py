@@ -8,6 +8,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstrai
 
 from app.models import Priority
 from app.schemas.anchor import Anchor
+from app.schemas.attachment import AttachmentOut
 from app.schemas.checklist import ChecklistOut
 from app.schemas.label import LabelOut
 from app.schemas.workspace import UserPublic
@@ -63,7 +64,7 @@ class CardPreview(BaseModel):
     position: float
     due_date: datetime | None
     priority: Priority | None
-    cover_url: str | None
+    cover_url: str | None = Field(default=None, description="Signed link of the cover image")
     cover_color: str | None
     has_description: bool
     is_archived: bool
@@ -71,6 +72,8 @@ class CardPreview(BaseModel):
     member_ids: list[uuid.UUID] = Field(default_factory=list, description="Assignees")
     checklist_done: int = Field(default=0, description="Done items in all checklists")
     checklist_total: int = 0
+    comments_count: int = 0
+    attachments_count: int = 0
 
 
 class ListWithCards(ListOut):
@@ -86,13 +89,18 @@ class CardCreate(Anchor):
 
 
 class CardUpdate(BaseModel):
-    """Only the sent fields change. `null` clears due_date, priority and cover_color."""
+    """Only the sent fields change. `null` clears due_date, priority and the cover fields."""
 
     title: CardTitle | None = None
     description: CardDescription | None = None
     due_date: DueDate | None = None
     priority: Priority | None = None
-    cover_color: CoverColor | None = None
+    cover_color: CoverColor | None = Field(
+        default=None, description="A color cover; replaces an image cover"
+    )
+    cover_attachment_id: uuid.UUID | None = Field(
+        default=None, description="An image attachment of the card as the cover; replaces a color"
+    )
     is_archived: bool | None = Field(default=None, description="Archive or restore the card")
 
 
@@ -107,7 +115,8 @@ class CardOut(BaseModel):
     position: float
     due_date: datetime | None
     priority: Priority | None
-    cover_url: str | None
+    cover_url: str | None = Field(default=None, description="Signed link of the cover image")
+    cover_attachment_id: uuid.UUID | None
     cover_color: str | None
     is_archived: bool
     archived_at: datetime | None
@@ -117,6 +126,8 @@ class CardOut(BaseModel):
     labels: list[LabelOut] = Field(default_factory=list)
     members: list[UserPublic] = Field(default_factory=list, description="Assignees")
     checklists: list[ChecklistOut] = Field(default_factory=list)
+    attachments: list[AttachmentOut] = Field(default_factory=list, description="Newest first")
+    comments_count: int = 0
 
 
 class CardMove(Anchor):

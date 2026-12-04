@@ -9,10 +9,12 @@ from typing import Any
 from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.core.errors import AppError, ConflictError, NotFoundError
 from app.core.events import add_event
 from app.models import (
+    Attachment,
     Board,
     BoardList,
     BoardMember,
@@ -21,10 +23,12 @@ from app.models import (
     CardMember,
     Checklist,
     ChecklistItem,
+    Comment,
     Label,
     User,
     WorkspaceMember,
 )
+from app.schemas.attachment import AttachmentOut
 from app.schemas.card import (
     CardCreate,
     CardMove,
@@ -48,6 +52,8 @@ from app.services.authz import (
 )
 from app.services.lists import placement_for
 from app.services.ordering import Placement
+from app.storage.cleanup import delete_card_files
+from app.storage.urls import attachment_url
 
 
 @dataclass(slots=True)
@@ -58,12 +64,14 @@ class PreviewExtras:
     member_ids: list[uuid.UUID] = field(default_factory=list)
     checklist_done: int = 0
     checklist_total: int = 0
+    comments_count: int = 0
+    attachments_count: int = 0
 
 
 async def preview_extras(
     db: AsyncSession, cards: ColumnElement[bool]
 ) -> dict[uuid.UUID, PreviewExtras]:
-    """Labels, assignees and checklist progress of the cards matching `cards`, in 3 queries."""
+    """Labels, assignees, checklist progress and counters of the matching cards in 5 queries."""
     card_ids = select(Card.id).where(cards)
     extras: defaultdict[uuid.UUID, PreviewExtras] = defaultdict(PreviewExtras)
     rows = await db.execute(
@@ -94,7 +102,49 @@ async def preview_extras(
     for card_id, total, done in counts:
         extras[card_id].checklist_total = total
         extras[card_id].checklist_done = done
+    comments = await db.execute(
+        select(Comment.card_id, func.count())
+        .where(Comment.card_id.in_(card_ids))
+        .group_by(Comment.card_id)
+    )
+    for card_id, count in comments:
+        extras[card_id].comments_count = count
+    attachments = await db.execute(
+        select(Attachment.card_id, func.count())
+        .where(Attachment.card_id.in_(card_ids))
+        .group_by(Attachment.card_id)
+    )
+    for card_id, count in attachments:
+        extras[card_id].attachments_count = count
     return dict(extras)
+
+
+def cover_url(card: Card) -> str | None:
+    return attachment_url(card.cover_attachment_id) if card.cover_attachment_id else None
+
+
+def attachment_out(attachment: Attachment, uploader: User | None) -> AttachmentOut:
+    return AttachmentOut(
+        id=attachment.id,
+        card_id=attachment.card_id,
+        filename=attachment.filename,
+        size=attachment.size,
+        content_type=attachment.content_type,
+        is_image=attachment.content_type.startswith("image/"),
+        url=attachment_url(attachment.id),
+        uploaded_by=UserPublic.model_validate(uploader) if uploader else None,
+        created_at=attachment.created_at,
+    )
+
+
+async def card_attachments(db: AsyncSession, card_id: uuid.UUID) -> list[AttachmentOut]:
+    rows = await db.scalars(
+        select(Attachment)
+        .where(Attachment.card_id == card_id)
+        .options(selectinload(Attachment.uploader))
+        .order_by(Attachment.created_at.desc(), Attachment.id.desc())
+    )
+    return [attachment_out(item, item.uploader) for item in rows]
 
 
 async def card_labels(db: AsyncSession, card_id: uuid.UUID) -> list[LabelOut]:
@@ -146,12 +196,18 @@ async def card_checklists(db: AsyncSession, card_id: uuid.UUID) -> list[Checklis
 
 
 async def card_out(db: AsyncSession, card: Card) -> CardOut:
-    """The full card: fields, labels, assignees and checklists (FR-CRD-02)."""
+    """The full card: fields, labels, assignees, checklists and attachments (FR-CRD-02)."""
+    comments = await db.scalar(
+        select(func.count()).select_from(Comment).where(Comment.card_id == card.id)
+    )
     return CardOut.model_validate(card, from_attributes=True).model_copy(
         update={
+            "cover_url": cover_url(card),
             "labels": await card_labels(db, card.id),
             "members": await card_members(db, card.id),
             "checklists": await card_checklists(db, card.id),
+            "attachments": await card_attachments(db, card.id),
+            "comments_count": comments or 0,
         }
     )
 
@@ -165,7 +221,7 @@ def card_preview(card: Card, extras: PreviewExtras | None = None) -> CardPreview
         position=card.position,
         due_date=card.due_date,
         priority=card.priority,
-        cover_url=card.cover_url,
+        cover_url=cover_url(card),
         cover_color=card.cover_color,
         has_description=bool(card.description.strip()),
         is_archived=card.is_archived,
@@ -173,6 +229,8 @@ def card_preview(card: Card, extras: PreviewExtras | None = None) -> CardPreview
         member_ids=extras.member_ids,
         checklist_done=extras.checklist_done,
         checklist_total=extras.checklist_total,
+        comments_count=extras.comments_count,
+        attachments_count=extras.attachments_count,
     )
 
 
@@ -185,6 +243,29 @@ async def emit_card_updated(db: AsyncSession, card: Card, user: User) -> None:
     """Tells board viewers that the tile changed (labels, assignees, checklist progress...)."""
     preview = await full_preview(db, card)
     add_event(db, "card.updated", card.board_id, user.id, {"card": preview.model_dump(mode="json")})
+
+
+def attachment_not_found() -> NotFoundError:
+    return NotFoundError("Attachment not found", code="attachment_not_found")
+
+
+async def _check_cover(
+    db: AsyncSession, card: Card, payload: CardUpdate, changes: dict[str, Any]
+) -> None:
+    """The cover is an image attachment of this card or a color; setting one clears the other."""
+    if payload.cover_attachment_id is not None and payload.cover_color is not None:
+        raise AppError("Choose an image or a color for the cover", code="cover_conflict")
+    attachment_id = changes.get("cover_attachment_id")
+    if attachment_id is not None:
+        attachment = await db.get(Attachment, attachment_id)
+        if attachment is None or attachment.card_id != card.id:
+            raise attachment_not_found()
+        if not attachment.content_type.startswith("image/"):
+            raise AppError("Only an image can be the cover", code="cover_not_image")
+        if card.cover_color is not None:
+            changes["cover_color"] = None
+    elif changes.get("cover_color") is not None and card.cover_attachment_id is not None:
+        changes["cover_attachment_id"] = None
 
 
 def list_archived() -> ConflictError:
@@ -286,9 +367,10 @@ async def update_card(
         value = getattr(payload, name)
         if value is not None and value != getattr(card, name):
             changes[name] = value
-    for name in ("due_date", "priority", "cover_color"):
+    for name in ("due_date", "priority", "cover_color", "cover_attachment_id"):
         if name in fields and getattr(payload, name) != getattr(card, name):
             changes[name] = getattr(payload, name)
+    await _check_cover(db, card, payload, changes)
 
     if changes:
         tracked = {
@@ -298,6 +380,8 @@ async def update_card(
         }
         if "description" in changes:
             tracked["description"] = {}
+        if "cover_attachment_id" in changes:
+            tracked["cover"] = {}
         for name, value in changes.items():
             setattr(card, name, value)
         if "due_date" in changes:
@@ -341,6 +425,7 @@ async def delete_card(db: AsyncSession, access: CardAccess, user: User) -> None:
         action="card.deleted",
         payload={"card": card.title},
     )
+    await delete_card_files(db, Card.id == card.id)
     add_event(
         db,
         "card.deleted",

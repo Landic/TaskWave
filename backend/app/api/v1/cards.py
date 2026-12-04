@@ -1,21 +1,26 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Response, status
+from fastapi import APIRouter, File, Query, Response, UploadFile, status
 
 from app.api.deps import CurrentUser, DbSession, require_card
 from app.schemas.activity import ActivityPage
+from app.schemas.attachment import AttachmentOut
 from app.schemas.card import CardMove, CardMoveOut, CardOut, CardUpdate
 from app.schemas.checklist import CardChecklists, ChecklistCreate
+from app.schemas.comment import CommentCreate, CommentOut, CommentPage
 from app.services import activity as activity_service
+from app.services import attachments as attachment_service
 from app.services import cards as card_service
 from app.services import checklists as checklist_service
+from app.services import comments as comment_service
 from app.services.authz import BoardAction, CardAccess
 
 router = APIRouter(prefix="/cards", tags=["cards"])
 
 CardViewer = Annotated[CardAccess, require_card(BoardAction.VIEW, allow_anonymous=True)]
 CardEditor = Annotated[CardAccess, require_card(BoardAction.EDIT_CONTENT)]
+CardCommenter = Annotated[CardAccess, require_card(BoardAction.COMMENT)]
 
 
 @router.get(
@@ -125,3 +130,56 @@ async def create_checklist(
     payload: ChecklistCreate, access: CardEditor, user: CurrentUser, db: DbSession
 ) -> CardChecklists:
     return await checklist_service.create_checklist(db, access, user, payload)
+
+
+@router.get(
+    "/{card_id}/comments",
+    response_model=CommentPage,
+    summary="Comments, newest first (cursor pagination)",
+)
+async def list_comments(
+    access: CardViewer,
+    db: DbSession,
+    limit: Annotated[int, Query(ge=1, le=comment_service.MAX_PAGE_SIZE)] = (
+        comment_service.DEFAULT_PAGE_SIZE
+    ),
+    cursor: Annotated[str | None, Query(max_length=200)] = None,
+) -> CommentPage:
+    return await comment_service.page(db, access.card.id, limit=limit, cursor=cursor)
+
+
+@router.post(
+    "/{card_id}/comments",
+    response_model=CommentOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Add a comment; mentioned board members are notified",
+)
+async def create_comment(
+    payload: CommentCreate, access: CardCommenter, user: CurrentUser, db: DbSession
+) -> CommentOut:
+    return await comment_service.create(db, access, user, payload)
+
+
+@router.get(
+    "/{card_id}/attachments",
+    response_model=list[AttachmentOut],
+    summary="Attachments, newest first",
+)
+async def list_attachments(access: CardViewer, db: DbSession) -> list[AttachmentOut]:
+    return await attachment_service.list_for_card(db, access.card.id)
+
+
+@router.post(
+    "/{card_id}/attachments",
+    response_model=AttachmentOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Upload a file up to 10 MB (images, PDF, text, office documents, archives)",
+    responses={413: {"description": "The file is too large"}, 415: {"description": "Type"}},
+)
+async def upload_attachment(
+    access: CardEditor,
+    user: CurrentUser,
+    db: DbSession,
+    file: Annotated[UploadFile, File(description="The file (multipart field `file`)")],
+) -> AttachmentOut:
+    return await attachment_service.upload(db, access, user, file)

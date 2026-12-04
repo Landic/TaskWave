@@ -23,6 +23,12 @@ PUBLIC_ROUTES = {
     ("GET", "/api/v1/boards/{board_id}/labels"),
     ("GET", "/api/v1/cards/{card_id}"),
     ("GET", "/api/v1/cards/{card_id}/activity"),
+    ("GET", "/api/v1/cards/{card_id}/comments"),
+    ("GET", "/api/v1/cards/{card_id}/attachments"),
+    # A signed link or access to the board
+    ("GET", "/api/v1/attachments/{attachment_id}/download"),
+    # Unguessable file names
+    ("GET", "/api/v1/avatars/{user_id}/{filename}"),
 }
 
 
