@@ -49,9 +49,11 @@ interface LabelChipProps {
   color: LabelColor;
   name: string;
   className?: string;
+  /** Extra content, e.g. a screen reader name of an unnamed label */
+  children?: ReactNode;
 }
 
-export function LabelChip({ color, name, className }: LabelChipProps) {
+export function LabelChip({ color, name, className, children }: LabelChipProps) {
   return (
     <span
       className={clsx(
@@ -61,6 +63,7 @@ export function LabelChip({ color, name, className }: LabelChipProps) {
       )}
     >
       {name}
+      {children}
     </span>
   );
 }

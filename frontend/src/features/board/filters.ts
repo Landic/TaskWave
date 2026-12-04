@@ -32,7 +32,7 @@ export const PRIORITIES: { value: Priority; label: string }[] = [
   { value: 'low', label: 'Low' },
 ];
 
-/** Card fields the filters read; labels and assignees arrive with card details (T10). */
+/** Card fields the filters read. */
 export type FilterableCard = Pick<CardPreview, 'due_date' | 'priority'> & {
   label_ids?: string[];
   member_ids?: string[];

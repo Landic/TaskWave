@@ -2,9 +2,10 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-
 import { CSS } from '@dnd-kit/utilities';
 import { clsx } from 'clsx';
 import { GripVertical } from 'lucide-react';
-import { memo, useState, type KeyboardEventHandler } from 'react';
+import { memo, useState, type KeyboardEvent, type KeyboardEventHandler } from 'react';
 
 import { isTemp, tempId, useCreateCard, useUpdateList } from '@/features/board/api';
+import { useBoardLookup } from '@/features/board/boardLookup';
 import { CardTile } from '@/features/board/CardTile';
 import { Composer } from '@/features/board/Composers';
 import { ListMenu } from '@/features/board/ListMenu';
@@ -30,9 +31,11 @@ interface SortableCardProps {
   canEdit: boolean;
 }
 
-/** A draggable card; while it is dragged its place shows as a gap. */
+/** A draggable card; while it is dragged its place shows as a gap. Click or Enter opens it. */
 const SortableCard = memo(function SortableCard({ card, listId, now, canEdit }: SortableCardProps) {
-  const disabled = !canEdit || isTemp(card.id);
+  const lookup = useBoardLookup();
+  const pending = isTemp(card.id);
+  const disabled = !canEdit || pending;
   const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
     id: card.id,
     data: { type: 'card', listId },
@@ -40,6 +43,19 @@ const SortableCard = memo(function SortableCard({ card, listId, now, canEdit }: 
     // Cards do not change size while dragging; 500 observers made drag start slow
     resizeObserverConfig: { disabled: true },
   });
+  const open = () => {
+    if (!pending) lookup?.openCard(card.id);
+  };
+  // Space picks the card up for a keyboard drag; Enter opens it
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Enter' && event.target === event.currentTarget) {
+      event.preventDefault();
+      open();
+      return;
+    }
+    if (!disabled)
+      (listeners?.onKeyDown as KeyboardEventHandler<HTMLDivElement> | undefined)?.(event);
+  };
   return (
     <li
       ref={setNodeRef}
@@ -47,13 +63,17 @@ const SortableCard = memo(function SortableCard({ card, listId, now, canEdit }: 
       className={clsx('rounded-lg', isDragging && 'bg-slate-300/80 dark:bg-ink-700')}
     >
       <div
+        role="button"
+        tabIndex={0}
         className={clsx(
-          'rounded-lg outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary-500',
-          !disabled && 'cursor-grab touch-manipulation active:cursor-grabbing',
+          'cursor-pointer rounded-lg outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary-500',
+          !disabled && 'touch-manipulation active:cursor-grabbing',
           isDragging && 'invisible',
         )}
-        // The card content (priority, title, due date) is the accessible name
+        // The card content (labels, title, badges) is the accessible name
         {...(disabled ? {} : { ...attributes, ...listeners })}
+        onClick={open}
+        onKeyDown={onKeyDown}
       >
         <CardTile card={card} now={now} />
       </div>

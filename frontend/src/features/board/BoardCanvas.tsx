@@ -9,7 +9,7 @@ import { tempId, useCreateList } from '@/features/board/api';
 import { CardTile } from '@/features/board/CardTile';
 import { Composer } from '@/features/board/Composers';
 import { FilterBar } from '@/features/board/FilterBar';
-import { matchesFilters } from '@/features/board/filters';
+import { hasActiveFilters, matchesFilters } from '@/features/board/filters';
 import { ListColumn } from '@/features/board/ListColumn';
 import { useBoardDnd, type Column } from '@/features/board/useBoardDnd';
 import { useBoardFilters, useNow } from '@/features/board/useBoardFilters';
@@ -76,7 +76,14 @@ interface BoardCanvasProps {
 
 /** Filter bar and the horizontally scrolling lists with drag and drop. */
 export function BoardCanvas({ board, canEdit, userId }: BoardCanvasProps) {
-  const { filters, setFilters, active } = useBoardFilters();
+  const { filters: urlFilters, setFilters } = useBoardFilters();
+  // A label deleted since the link was made filters nothing
+  const filters = useMemo(() => {
+    const known = new Set(board.labels.map((label) => label.id));
+    const labels = urlFilters.labels.filter((id) => known.has(id));
+    return labels.length === urlFilters.labels.length ? urlFilters : { ...urlFilters, labels };
+  }, [urlFilters, board.labels]);
+  const active = hasActiveFilters(filters);
   const now = useNow();
   const createList = useCreateList(board.id);
   const [current, setCurrent] = useState(0);
@@ -140,6 +147,8 @@ export function BoardCanvas({ board, canEdit, userId }: BoardCanvasProps) {
         onChange={setFilters}
         shown={shown}
         total={total}
+        labels={board.labels}
+        canFilterMine={Boolean(userId)}
         className="px-4 pb-3 sm:px-6"
       />
       {columns.length > 1 && (

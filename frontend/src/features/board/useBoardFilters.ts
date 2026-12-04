@@ -12,11 +12,7 @@ import {
 export function useBoardFilters() {
   const [params, setParams] = useSearchParams();
   const key = params.toString();
-  const filters = useMemo(() => {
-    const parsed = filtersFromParams(new URLSearchParams(key));
-    // Label and assignee filters need labels and members on card previews (T10)
-    return { ...parsed, labels: [], assignedToMe: false };
-  }, [key]);
+  const filters = useMemo(() => filtersFromParams(new URLSearchParams(key)), [key]);
 
   const setFilters = useCallback(
     (next: BoardFilters) =>

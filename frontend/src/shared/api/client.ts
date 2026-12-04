@@ -108,3 +108,63 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
+
+export interface UploadOptions {
+  /** Multipart field name */
+  field?: string;
+  onProgress?: (fraction: number) => void;
+  signal?: AbortSignal;
+}
+
+function sendUpload(
+  url: string,
+  file: File,
+  token: string | null,
+  { field = 'file', onProgress, signal }: UploadOptions,
+): Promise<Response> {
+  // fetch() cannot report upload progress; XMLHttpRequest can
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url);
+    xhr.setRequestHeader('Accept', 'application/json');
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.setRequestHeader('X-Client-Mutation-Id', newMutationId());
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress?.(event.loaded / event.total);
+    };
+    xhr.onload = () =>
+      resolve(
+        new Response(xhr.status === 204 ? null : xhr.responseText, {
+          status: xhr.status,
+          headers: { 'Content-Type': xhr.getResponseHeader('Content-Type') ?? 'application/json' },
+        }),
+      );
+    xhr.onerror = () => reject(networkError());
+    xhr.onabort = () => reject(new DOMException('Upload aborted', 'AbortError'));
+    signal?.addEventListener('abort', () => xhr.abort(), { once: true });
+    const form = new FormData();
+    form.append(field, file);
+    xhr.send(form);
+  });
+}
+
+/** Multipart upload with progress; same error and 401 handling as apiRequest. */
+export async function uploadFile<T>(
+  path: string,
+  file: File,
+  options: UploadOptions = {},
+): Promise<T> {
+  const url = buildUrl(path, undefined);
+  let response = await sendUpload(url, file, authHooks.getAccessToken(), options);
+  if (response.status === 401) {
+    const token = await refreshAccessToken();
+    if (!token) {
+      authHooks.onSessionExpired();
+      throw await errorFromResponse(response);
+    }
+    response = await sendUpload(url, file, token, options);
+    if (response.status === 401) authHooks.onSessionExpired();
+  }
+  if (!response.ok) throw await errorFromResponse(response);
+  return (await response.json()) as T;
+}

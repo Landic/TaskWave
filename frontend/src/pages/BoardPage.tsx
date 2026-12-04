@@ -1,13 +1,15 @@
 import { Lock } from 'lucide-react';
-import { useEffect, type ReactNode } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { useSessionStore } from '@/features/auth/sessionStore';
 import { BoardCanvas, BoardSkeleton } from '@/features/board/BoardCanvas';
 import { BoardHeader } from '@/features/board/BoardHeader';
+import { BoardLookupContext, type BoardLookup } from '@/features/board/boardLookup';
 import { useBoard } from '@/features/boards/api';
 import { useWorkspace } from '@/features/workspaces/api';
 import { WorkspaceSidebar } from '@/features/workspaces/WorkspaceSidebar';
+import type { BoardOutletContext } from '@/pages/CardModalRoute';
 import { AccessProblem } from '@/pages/workspace/WorkspaceLayout';
 import { isApiError } from '@/shared/api/errors';
 import type { BoardDetail, Workspace } from '@/shared/api/types';
@@ -34,22 +36,47 @@ function BoardView({ board, signedIn, userId, workspace }: BoardViewProps) {
     document.title = `${board.title} · TaskWave`;
   }, [board.title]);
 
+  // Stable across navigation, so hundreds of memoized tiles do not re-render
+  const navigate = useNavigate();
+  const { search } = useLocation();
+  const searchRef = useRef(search);
+  useEffect(() => {
+    searchRef.current = search;
+  }, [search]);
+  const openCard = useCallback(
+    (cardId: string) =>
+      navigate({ pathname: `/boards/${board.id}/cards/${cardId}`, search: searchRef.current }),
+    [navigate, board.id],
+  );
+  const lookup = useMemo<BoardLookup>(
+    () => ({
+      labels: new Map(board.labels.map((label) => [label.id, label])),
+      people: new Map(board.members.map((person) => [person.user.id, person.user])),
+      openCard,
+    }),
+    [board.labels, board.members, openCard],
+  );
+  const outlet: BoardOutletContext = { board, signedIn };
+
   return (
-    <div
-      style={backgroundStyle(board.background)}
-      className="flex min-h-0 flex-1 flex-col text-white"
-    >
-      <BoardHeader board={board} signedIn={signedIn} canEdit={canEdit} workspace={workspace} />
-      {board.is_archived && (
-        <p
-          role="status"
-          className="mx-4 mb-3 rounded-lg bg-amber-100 px-4 py-2.5 text-sm font-medium text-amber-900 sm:mx-6"
-        >
-          This board is archived. It is hidden from the workspace and read-only.
-        </p>
-      )}
-      <BoardCanvas board={board} canEdit={canEdit} userId={userId} />
-    </div>
+    <BoardLookupContext.Provider value={lookup}>
+      <div
+        style={backgroundStyle(board.background)}
+        className="flex min-h-0 flex-1 flex-col text-white"
+      >
+        <BoardHeader board={board} signedIn={signedIn} canEdit={canEdit} workspace={workspace} />
+        {board.is_archived && (
+          <p
+            role="status"
+            className="mx-4 mb-3 rounded-lg bg-amber-100 px-4 py-2.5 text-sm font-medium text-amber-900 sm:mx-6"
+          >
+            This board is archived. It is hidden from the workspace and read-only.
+          </p>
+        )}
+        <BoardCanvas board={board} canEdit={canEdit} userId={userId} />
+        <Outlet context={outlet} />
+      </div>
+    </BoardLookupContext.Provider>
   );
 }
 

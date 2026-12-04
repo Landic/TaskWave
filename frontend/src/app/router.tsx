@@ -50,7 +50,26 @@ export const routes: RouteObject[] = [
         ],
       },
       // Public: anonymous visitors can open public boards and invitation previews
-      { path: '/boards/:boardId', element: <BoardPage /> },
+      {
+        path: '/boards/:boardId',
+        element: <BoardPage />,
+        // The card window opens over its board, so a card link shows both
+        children: [
+          {
+            path: 'cards/:cardId',
+            // The card window (Markdown, editors) loads on first open
+            lazy: () =>
+              import('@/pages/CardModalRoute').then((module) => ({
+                Component: module.CardModalRoute,
+              })),
+          },
+        ],
+      },
+      {
+        path: '/cards/:cardId',
+        lazy: () =>
+          import('@/pages/CardModalRoute').then((module) => ({ Component: module.CardRedirect })),
+      },
       { path: '/invite/:token', element: <InvitePage /> },
       { path: '/403', element: <ForbiddenPage /> },
       { path: '*', element: <NotFoundPage /> },

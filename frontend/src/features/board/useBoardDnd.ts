@@ -109,7 +109,15 @@ export function useBoardDnd(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
     // Touch: hold for 250 ms, so swiping still scrolls the board
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    // Space starts a keyboard drag; Enter is left to open the card
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+      keyboardCodes: {
+        start: ['Space'],
+        cancel: ['Escape'],
+        end: ['Space', 'Enter'],
+      },
+    }),
   );
 
   const onDragStart = ({ active }: DragStartEvent) => {
@@ -249,7 +257,7 @@ export function useBoardDnd(
         announcements,
         screenReaderInstructions: {
           draggable:
-            'To pick up a card or list, press Space or Enter. Use the arrow keys to move it, Space or Enter to drop it, Escape to cancel.',
+            'Press Enter to open a card. To pick up a card or list, press Space. Use the arrow keys to move it, Space or Enter to drop it, Escape to cancel.',
         },
       },
     },

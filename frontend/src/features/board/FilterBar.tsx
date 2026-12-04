@@ -9,6 +9,8 @@ import {
   hasActiveFilters,
   type BoardFilters,
 } from '@/features/board/filters';
+import type { Label } from '@/shared/api/types';
+import { LABEL_SWATCH } from '@/shared/lib/labelColors';
 import { Checkbox } from '@/shared/ui/Checkbox';
 import { Popover } from '@/shared/ui/Popover';
 
@@ -18,6 +20,8 @@ const chipButton =
 interface Option<T extends string> {
   value: T;
   label: string;
+  /** Shown before the label (label color) */
+  icon?: ReactNode;
 }
 
 interface MultiSelectProps<T extends string> {
@@ -61,7 +65,16 @@ function MultiSelect<T extends string>({
         {options.map((option) => (
           <Checkbox
             key={option.value}
-            label={option.label}
+            label={
+              option.icon ? (
+                <span className="inline-flex items-center gap-2">
+                  {option.icon}
+                  {option.label}
+                </span>
+              ) : (
+                option.label
+              )
+            }
             checked={selected.includes(option.value)}
             onChange={() => toggle(option.value)}
           />
@@ -101,13 +114,58 @@ interface FilterBarProps {
   /** "x of y cards" when a filter is on */
   shown: number;
   total: number;
+  /** Board labels for the label filter */
+  labels: Label[];
+  /** Signed-in users can filter cards assigned to them */
+  canFilterMine: boolean;
   className?: string;
 }
 
-/** Board filters (FR-SRC-02). Labels and assignees join with card details (T10). */
-export function FilterBar({ filters, onChange, shown, total, className }: FilterBarProps) {
+function labelName(label: Label): string {
+  return label.name || `${label.color[0]?.toUpperCase()}${label.color.slice(1)} label`;
+}
+
+/** Board filters (FR-SRC-02). */
+export function FilterBar({
+  filters,
+  onChange,
+  shown,
+  total,
+  labels,
+  canFilterMine,
+  className,
+}: FilterBarProps) {
   const active = hasActiveFilters(filters);
+  const labelOptions = labels.map((label) => ({
+    value: label.id,
+    label: labelName(label),
+    icon: (
+      <span aria-hidden="true" className={clsx('size-3 rounded-sm', LABEL_SWATCH[label.color])} />
+    ),
+  }));
   const chips = [
+    ...(filters.assignedToMe
+      ? [
+          {
+            key: 'assignee-me',
+            label: 'Assigned to me',
+            remove: () => onChange({ ...filters, assignedToMe: false }),
+          },
+        ]
+      : []),
+    ...filters.labels.flatMap((id) => {
+      const label = labels.find((item) => item.id === id);
+      // A deleted label filters nothing; drop it from the chips
+      if (!label) return [];
+      return [
+        {
+          key: `label-${id}`,
+          label: `Label: ${labelName(label)}`,
+          remove: () =>
+            onChange({ ...filters, labels: filters.labels.filter((item) => item !== id) }),
+        },
+      ];
+    }),
     ...filters.due.map((value) => ({
       key: `due-${value}`,
       label: DUE_FILTERS.find((option) => option.value === value)?.label ?? value,
@@ -128,6 +186,24 @@ export function FilterBar({ filters, onChange, shown, total, className }: Filter
       className={clsx('flex flex-wrap items-center gap-2 text-white', className)}
     >
       <Filter className="size-4 text-white/80" aria-hidden="true" />
+      {canFilterMine && (
+        <button
+          type="button"
+          aria-pressed={filters.assignedToMe}
+          onClick={() => onChange({ ...filters, assignedToMe: !filters.assignedToMe })}
+          className={clsx(chipButton, filters.assignedToMe && 'bg-white! text-slate-900!')}
+        >
+          Assigned to me
+        </button>
+      )}
+      {labelOptions.length > 0 && (
+        <MultiSelect
+          label="Labels"
+          options={labelOptions}
+          selected={filters.labels}
+          onChange={(selected) => onChange({ ...filters, labels: selected })}
+        />
+      )}
       <MultiSelect
         label="Due"
         options={DUE_FILTERS}
