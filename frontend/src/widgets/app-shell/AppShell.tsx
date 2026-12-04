@@ -2,17 +2,13 @@ import { Menu } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 
+import { NotificationsButton } from '@/features/notifications/NotificationsButton';
 import { CreateDialogs } from '@/features/workspaces/CreateDialogs';
 import { WorkspaceSwitcher } from '@/features/workspaces/WorkspaceSwitcher';
 import { Drawer } from '@/shared/ui/Drawer';
 import { IconButton } from '@/shared/ui/IconButton';
 import { Logo } from '@/shared/ui/Logo';
-import {
-  CreateMenu,
-  NotificationsButton,
-  ThemeToggle,
-  UserMenu,
-} from '@/widgets/app-shell/HeaderActions';
+import { CreateMenu, ThemeToggle, UserMenu } from '@/widgets/app-shell/HeaderActions';
 import { HeaderSearch } from '@/widgets/app-shell/HeaderSearch';
 
 interface AppShellProps {

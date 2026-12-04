@@ -3,10 +3,11 @@ import { useState } from 'react';
 
 import { BoardMenu, glassButton } from '@/features/board/BoardMenu';
 import { useToggleFavorite, useUpdateBoard } from '@/features/boards/api';
+import { BoardPresence } from '@/features/realtime/BoardPresence';
+import type { BoardRealtime } from '@/features/realtime/useBoardSocket';
 import { InviteModal } from '@/features/workspaces/InviteModal';
 import type { BoardDetail, Workspace } from '@/shared/api/types';
 import { atLeast } from '@/shared/lib/roles';
-import { AvatarGroup } from '@/shared/ui/Avatar';
 import { InlineEdit } from '@/shared/ui/InlineEdit';
 
 interface BoardHeaderProps {
@@ -15,10 +16,11 @@ interface BoardHeaderProps {
   canEdit: boolean;
   /** Set for workspace members (board guests and visitors do not see the workspace) */
   workspace?: Workspace;
+  realtime: BoardRealtime;
 }
 
 /** Board title, favorite, visibility, people and actions (mockup page 3). */
-export function BoardHeader({ board, signedIn, canEdit, workspace }: BoardHeaderProps) {
+export function BoardHeader({ board, signedIn, canEdit, workspace, realtime }: BoardHeaderProps) {
   const toggleFavorite = useToggleFavorite();
   const update = useUpdateBoard();
   const [inviting, setInviting] = useState(false);
@@ -65,15 +67,7 @@ export function BoardHeader({ board, signedIn, canEdit, workspace }: BoardHeader
         </span>
       )}
       <div className="ml-auto flex items-center gap-2">
-        {board.members.length > 0 && (
-          <div role="group" aria-label={`Board members: ${board.members.length}`}>
-            <AvatarGroup
-              users={board.members.map((member) => member.user)}
-              max={4}
-              className="hidden sm:flex"
-            />
-          </div>
-        )}
+        <BoardPresence {...realtime} />
         {canInvite && (
           <button type="button" onClick={() => setInviting(true)} className={glassButton}>
             <UserPlus className="size-4" aria-hidden="true" />

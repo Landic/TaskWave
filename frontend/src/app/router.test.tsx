@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -65,9 +65,11 @@ describe('app shell', () => {
     expect(screen.getByRole('button', { name: 'Switch to light theme' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Notifications' }));
-    expect(screen.getByRole('dialog', { name: 'Notifications' })).toHaveTextContent(
-      "You're all caught up",
-    );
+    expect(
+      await within(screen.getByRole('dialog', { name: 'Notifications' })).findByText(
+        "You're all caught up",
+      ),
+    ).toBeInTheDocument();
     // Esc closes it while focus stays on the bell
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog', { name: 'Notifications' })).not.toBeInTheDocument();

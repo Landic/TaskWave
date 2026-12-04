@@ -46,10 +46,26 @@ export interface RequestOptions {
   auth?: boolean;
 }
 
+// Ids of this tab's recent changes: realtime echoes of them are already in the cache
+const MAX_OWN_MUTATIONS = 500;
+const ownMutations = new Set<string>();
+
 function newMutationId(): string {
-  return typeof crypto.randomUUID === 'function'
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  const id =
+    typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  ownMutations.add(id);
+  if (ownMutations.size > MAX_OWN_MUTATIONS) {
+    const oldest = ownMutations.values().next().value;
+    if (oldest !== undefined) ownMutations.delete(oldest);
+  }
+  return id;
+}
+
+/** True when a realtime event was caused by a request of this tab. */
+export function isOwnMutation(id: string | null | undefined): boolean {
+  return id != null && ownMutations.has(id);
 }
 
 function buildUrl(path: string, query: RequestOptions['query']): string {

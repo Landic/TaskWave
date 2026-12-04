@@ -44,3 +44,5 @@ export type Attachment = Schemas['AttachmentOut'];
 export type SearchPage = Schemas['SearchPage'];
 export type SearchHit = Schemas['SearchHit'];
 export type PresenceUser = Schemas['PresenceUser'];
+export type Notification = Schemas['NotificationOut'];
+export type NotificationPage = Schemas['NotificationPage'];

@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw';
 import type {
   Board,
   BoardDetail,
+  BoardListOut,
   BoardListWithCards,
   CardPreview,
   Role,
@@ -142,4 +143,18 @@ export function makeList(
     ),
     ...overrides,
   };
+}
+
+/** items.at(index) that fails the test instead of returning undefined. */
+export function nth<T>(items: readonly T[], index: number): T {
+  const item = items.at(index);
+  if (item === undefined) throw new Error(`No item at ${index}`);
+  return item;
+}
+
+/** A board list as list endpoints and events return it (without cards). */
+export function listOut(list: BoardListWithCards): BoardListOut {
+  const { cards, ...rest } = list;
+  void cards;
+  return rest;
 }

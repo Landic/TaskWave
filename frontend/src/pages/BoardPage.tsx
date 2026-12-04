@@ -7,6 +7,7 @@ import { BoardCanvas, BoardSkeleton } from '@/features/board/BoardCanvas';
 import { BoardHeader } from '@/features/board/BoardHeader';
 import { BoardLookupContext, type BoardLookup } from '@/features/board/boardLookup';
 import { useBoard } from '@/features/boards/api';
+import { useBoardSocket } from '@/features/realtime/useBoardSocket';
 import { useWorkspace } from '@/features/workspaces/api';
 import { WorkspaceSidebar } from '@/features/workspaces/WorkspaceSidebar';
 import type { BoardOutletContext } from '@/pages/CardModalRoute';
@@ -31,6 +32,7 @@ interface BoardViewProps {
 function BoardView({ board, signedIn, userId, workspace }: BoardViewProps) {
   // Viewers, visitors and archived boards are read-only
   const canEdit = signedIn && atLeast(board.my_role, 'member') && !board.is_archived;
+  const realtime = useBoardSocket(board.id);
 
   useEffect(() => {
     document.title = `${board.title} · TaskWave`;
@@ -64,7 +66,13 @@ function BoardView({ board, signedIn, userId, workspace }: BoardViewProps) {
         style={backgroundStyle(board.background)}
         className="flex min-h-0 flex-1 flex-col text-white"
       >
-        <BoardHeader board={board} signedIn={signedIn} canEdit={canEdit} workspace={workspace} />
+        <BoardHeader
+          board={board}
+          signedIn={signedIn}
+          canEdit={canEdit}
+          workspace={workspace}
+          realtime={realtime}
+        />
         {board.is_archived && (
           <p
             role="status"

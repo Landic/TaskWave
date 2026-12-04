@@ -31,12 +31,18 @@ export function BoardTile({ board, showWorkspace = false }: BoardTileProps) {
         <span className="line-clamp-2 text-base font-semibold sm:text-lg">{board.title}</span>
         <span className="flex items-center gap-1.5 text-sm text-white/85">
           {showWorkspace ? (
-            board.workspace_name
+            <span className="truncate">{board.workspace_name}</span>
           ) : (
             <>
               <VisibilityIcon className="size-3.5" aria-hidden="true" />
               {board.is_public ? 'Public' : 'Private'} · {cardsLabel(board.cards_count)}
             </>
+          )}
+          {board.online_count > 0 && (
+            <span className="ml-auto flex shrink-0 items-center gap-1 rounded-full bg-black/20 px-2 py-0.5 text-xs font-medium text-white">
+              <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+              {board.online_count} online
+            </span>
           )}
         </span>
       </Link>
