@@ -12,6 +12,7 @@ from app.api.v1 import (
     labels,
     lists,
     notifications,
+    search,
     users,
     workspaces,
 )
@@ -30,3 +31,4 @@ api_router.include_router(notifications.router)
 api_router.include_router(comments.router)
 api_router.include_router(attachments.router)
 api_router.include_router(avatars.router)
+api_router.include_router(search.router)

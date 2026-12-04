@@ -14,6 +14,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from app.core.config import get_settings
 from app.core.events import publish_committed
+from app.core.jobs import enqueue_committed
 
 NAMING_CONVENTION = {
     "ix": "ix_%(column_0_label)s",
@@ -58,7 +59,7 @@ def get_session_factory() -> SessionFactory:
 async def get_db() -> AsyncIterator[AsyncSession]:
     """FastAPI dependency: one session per request. The service layer commits.
 
-    Domain events of committed transactions are published when the request is done.
+    Domain events and background jobs of committed transactions go out when the request is done.
     """
     # Imported here: the storage cleanup depends on the models, which depend on this module
     from app.storage.cleanup import delete_committed_files
@@ -66,4 +67,5 @@ async def get_db() -> AsyncIterator[AsyncSession]:
     async with SessionLocal() as session:
         yield session
         await publish_committed(session)
+        await enqueue_committed(session)
         await delete_committed_files(session)

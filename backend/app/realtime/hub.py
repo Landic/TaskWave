@@ -102,14 +102,14 @@ class Hub:
             with contextlib.suppress(RedisError, OSError):
                 # Explicitly: the pooled connection may outlive the pub/sub object
                 await pubsub.unsubscribe()
-                await pubsub.aclose()
+                await pubsub.aclose()  # type: ignore[no-untyped-call]  # redis 5 stubs
 
     async def _reconnect(self) -> None:
         async with self._lock:
             old, self._pubsub = self._pubsub, self._redis.pubsub()
             if old is not None:
                 with contextlib.suppress(RedisError, OSError):
-                    await old.aclose()
+                    await old.aclose()  # type: ignore[no-untyped-call]  # redis 5 stubs
             if self._subscribers:
                 await self._pubsub.subscribe(*self._subscribers)
 

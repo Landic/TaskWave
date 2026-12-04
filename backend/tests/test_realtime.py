@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.db import get_db, get_session_factory
 from app.core.events import DomainEvent, publish_committed, set_publisher
+from app.core.jobs import enqueue_committed
 from app.core.redis import get_redis
 from app.main import create_app
 from app.models import Board, Role
@@ -63,6 +64,7 @@ async def instances(
         async with lock:
             yield db
             await publish_committed(db)
+            await enqueue_committed(db)
             await delete_committed_files(db)
 
     def make() -> tuple[FastAPI, Hub]:

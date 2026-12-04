@@ -11,6 +11,7 @@ from app.core.config import Settings, get_settings
 from app.core.db import engine
 from app.core.errors import register_error_handlers
 from app.core.events import set_publisher
+from app.core.jobs import close_arq_pool
 from app.core.logging import REQUEST_ID_HEADER, RequestIdMiddleware, setup_logging
 from app.core.redis import close_redis, get_redis
 from app.core.upload_limit import UploadLimitMiddleware
@@ -25,6 +26,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     yield
     set_publisher(None)
     await close_hub()
+    await close_arq_pool()
     await close_redis()
     await engine.dispose()
 

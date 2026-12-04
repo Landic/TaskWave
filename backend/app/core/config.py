@@ -42,6 +42,13 @@ class Settings(BaseSettings):
     smtp_host: str = "localhost"
     smtp_port: int = 1025
     smtp_from: str = "TaskWave <no-reply@taskwave.local>"
+    smtp_username: str | None = None
+    smtp_password: str | None = None
+    # STARTTLS for a real mail server; Mailpit in development speaks plain SMTP
+    smtp_starttls: bool = False
+    smtp_timeout_seconds: float = 10
+    # Due-date reminders (FR-NTF-01): cards due within this many hours
+    due_reminder_hours: int = 24
     frontend_url: str = "http://localhost:5173"
 
     log_level: str = "INFO"

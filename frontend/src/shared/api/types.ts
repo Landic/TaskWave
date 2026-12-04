@@ -41,3 +41,6 @@ export type CardUpdate = Schemas['CardUpdate'];
 export type Comment = Schemas['CommentOut'];
 export type CommentPage = Schemas['CommentPage'];
 export type Attachment = Schemas['AttachmentOut'];
+export type SearchPage = Schemas['SearchPage'];
+export type SearchHit = Schemas['SearchHit'];
+export type PresenceUser = Schemas['PresenceUser'];

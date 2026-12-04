@@ -11,6 +11,7 @@ from app.core.errors import GoneError, NotFoundError, PermissionDeniedError
 from app.core.security import generate_secret_token, hash_token
 from app.models import Invitation, Role, User, Workspace, WorkspaceMember
 from app.schemas.workspace import InvitationOut, InvitationPreview, MemberAddResult, WorkspaceRef
+from app.services import emails
 from app.services import notifications as notification_service
 from app.services import workspaces as workspace_service
 from app.services.authz import WorkspaceAccess, can_assign_role, load_workspace
@@ -106,6 +107,17 @@ async def invite_by_email(
         return MemberAddResult(status="added", member=workspace_service.member_to_out(member))
 
     invitation, token = await _create(db, access, actor, role, email=email.lower())
+    emails.send_after_commit(
+        db,
+        emails.invitation_email(
+            to=email.lower(),
+            inviter=actor.name,
+            workspace=access.workspace.name,
+            role=role.value,
+            token=token,
+            expires_at=invitation.expires_at,
+        ),
+    )
     await db.commit()
     return MemberAddResult(status="invited", invitation=to_out(invitation, token))
 

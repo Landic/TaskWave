@@ -8,7 +8,7 @@ The key itself expires when nobody pings, so abandoned boards leave nothing behi
 import json
 import time
 import uuid
-from collections.abc import Sequence
+from collections.abc import Awaitable, Sequence
 from typing import cast
 
 from redis.asyncio import Redis
@@ -38,7 +38,7 @@ async def touch(redis: Redis, board_id: uuid.UUID, socket_id: str, user: User) -
 
 
 async def leave(redis: Redis, board_id: uuid.UUID, socket_id: str) -> None:
-    await redis.hdel(presence_key(board_id), socket_id)
+    await cast(Awaitable[int], redis.hdel(presence_key(board_id), socket_id))
 
 
 def _fresh_users(raw: dict[str, str], now: float) -> tuple[dict[str, PresenceUser], list[str]]:
@@ -61,10 +61,11 @@ def _fresh_users(raw: dict[str, str], now: float) -> tuple[dict[str, PresenceUse
 async def online(redis: Redis, board_id: uuid.UUID) -> list[PresenceUser]:
     """People with the board open, by name; stale entries are removed."""
     key = presence_key(board_id)
-    raw = cast("dict[str, str]", await redis.hgetall(key))  # decode_responses=True
+    # decode_responses=True: keys and values are str
+    raw = await cast(Awaitable[dict[str, str]], redis.hgetall(key))
     users, stale = _fresh_users(raw, time.time())
     if stale:
-        await redis.hdel(key, *stale)
+        await cast(Awaitable[int], redis.hdel(key, *stale))
     return sorted(users.values(), key=lambda user: (user.name.lower(), str(user.id)))
 
 

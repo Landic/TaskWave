@@ -35,6 +35,7 @@ from sqlalchemy.pool import NullPool
 
 from app.core.db import get_db
 from app.core.events import DomainEvent, publish_committed, set_publisher
+from app.core.jobs import Job, enqueue_committed, set_enqueuer
 from app.core.redis import get_redis
 from app.main import create_app
 from app.storage.cleanup import delete_committed_files
@@ -110,6 +111,7 @@ def app(db: AsyncSession, redis: Redis) -> FastAPI:
     async def _get_db() -> AsyncIterator[AsyncSession]:
         yield db
         await publish_committed(db)
+        await enqueue_committed(db)
         await delete_committed_files(db)
 
     application.dependency_overrides[get_db] = _get_db
@@ -136,6 +138,19 @@ async def make_client(app: FastAPI) -> AsyncIterator[Callable[[], AsyncClient]]:
     yield factory
     for ac in clients:
         await ac.aclose()
+
+
+@pytest.fixture(autouse=True)
+def enqueued() -> Iterator[list[Job]]:
+    """Background jobs of the test: recorded instead of going to ARQ."""
+    jobs: list[Job] = []
+
+    async def record(batch: Sequence[Job]) -> None:
+        jobs.extend(batch)
+
+    set_enqueuer(record)
+    yield jobs
+    set_enqueuer(None)
 
 
 @pytest.fixture

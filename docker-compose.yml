@@ -67,6 +67,23 @@ services:
       retries: 10
       start_period: 15s
 
+  # Background jobs (ARQ): emails and due-date reminders; restarts when app/ changes
+  worker:
+    build:
+      context: ./backend
+      target: dev
+    environment:
+      <<: *backend-env
+      RUN_MIGRATIONS: "0"
+    command: ["arq", "app.worker.settings.WorkerSettings", "--watch", "app"]
+    volumes:
+      - ./backend:/app
+    depends_on:
+      api:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+
   web:
     build:
       context: ./frontend
