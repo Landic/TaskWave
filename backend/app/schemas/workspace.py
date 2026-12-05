@@ -24,6 +24,8 @@ class UserPublic(BaseModel):
 
 
 class WorkspaceCreate(BaseModel):
+    model_config = ConfigDict(json_schema_extra={"examples": [{"name": "Diploma Team"}]})
+
     name: WorkspaceName
 
 

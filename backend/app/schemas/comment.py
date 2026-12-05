@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.schemas.workspace import UserPublic
 
@@ -14,6 +14,14 @@ CommentText = Annotated[
 
 
 class CommentCreate(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {"text": "Please review, @[Boris](user:2b27b0a7-03ea-4015-810a-0cc48afbea6f)"}
+            ]
+        }
+    )
+
     text: CommentText
 
 

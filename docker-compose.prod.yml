@@ -1,0 +1,138 @@
+# Production: docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+# HTTPS through nginx, two api replicas behind it, database and Redis not reachable from outside.
+name: taskwave-prod
+
+x-backend-env: &backend-env
+  APP_ENV: prod
+  DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-taskwave}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-taskwave}
+  REDIS_URL: redis://redis:6379/0
+  JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET to a random value of 32+ characters}
+  CORS_ORIGINS: ${PUBLIC_URL:?set PUBLIC_URL, e.g. https://taskwave.example.com}
+  FRONTEND_URL: ${PUBLIC_URL}
+  SMTP_HOST: ${SMTP_HOST:-localhost}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USERNAME: ${SMTP_USERNAME:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+  SMTP_FROM: ${SMTP_FROM:-TaskWave <no-reply@taskwave.local>}
+  UPLOAD_DIR: /data/uploads
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-taskwave}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-taskwave}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Applies migrations once, before any api replica starts
+  migrate:
+    build:
+      context: ./backend
+      target: prod
+    image: taskwave-prod-api:latest
+    environment: *backend-env
+    command: ["true"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    image: taskwave-prod-api:latest
+    restart: unless-stopped
+    environment:
+      <<: *backend-env
+      RUN_MIGRATIONS: "0"
+      # uvicorn worker processes per replica
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
+    volumes:
+      - uploads:/data/uploads
+    deploy:
+      replicas: ${API_REPLICAS:-2}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  worker:
+    image: taskwave-prod-api:latest
+    restart: unless-stopped
+    environment:
+      <<: *backend-env
+      RUN_MIGRATIONS: "0"
+    command: ["arq", "app.worker.settings.WorkerSettings"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  nginx:
+    build:
+      context: ./frontend
+      target: prod
+      additional_contexts:
+        nginx-config: ./infra/nginx
+    image: taskwave-prod-web:latest
+    restart: unless-stopped
+    environment:
+      # ":8443" when HTTPS is not on 443, so the HTTP → HTTPS redirect keeps the port
+      HTTPS_REDIRECT_PORT: ${HTTPS_REDIRECT_PORT:-}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./infra/certs:/etc/nginx/certs:ro
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # Daily pg_dump into ./backups, kept for BACKUP_KEEP_DAYS days
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-taskwave}
+      POSTGRES_DB: ${POSTGRES_DB:-taskwave}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-7}
+    entrypoint: ["sh", "/backup.sh"]
+    volumes:
+      - ./infra/backup/backup.sh:/backup.sh:ro
+      - ./backups:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  redisdata:
+  uploads:

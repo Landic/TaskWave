@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.health import router as health_router
+from app.api.openapi import DESCRIPTION, install_openapi
 from app.api.v1 import api_router
 from app.api.ws import router as ws_router
 from app.core.config import Settings, get_settings
@@ -37,8 +38,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(
         title="TaskWave API",
-        version="0.1.0",
-        description="REST API of the TaskWave kanban board.",
+        version="1.0.0",
+        description=DESCRIPTION,
         docs_url="/api/docs",
         redoc_url="/api/redoc",
         openapi_url="/api/openapi.json",
@@ -67,6 +68,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health_router)
     app.include_router(api_router)
     app.include_router(ws_router)
+    install_openapi(app)
     return app
 
 

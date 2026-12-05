@@ -25,6 +25,14 @@ Background = Annotated[
 
 
 class BoardCreate(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {"title": "Launch plan", "background": "color:#1F8A5B", "is_public": False}
+            ]
+        }
+    )
+
     title: BoardTitle
     description: BoardDescription = ""
     background: Background = DEFAULT_BOARD_BACKGROUND

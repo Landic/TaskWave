@@ -1,0 +1,93 @@
+# TaskWave in production: HTTPS, the built SPA, the API and WebSockets (any number of api replicas).
+# A template: ${HTTPS_REDIRECT_PORT} is filled in from the environment when the container starts.
+
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen 80;
+    server_name _;
+    server_tokens off;
+
+    # Plain HTTP only redirects (the health check stays reachable for probes)
+    location = /health {
+        resolver 127.0.0.11 valid=10s ipv6=off;
+        set $api http://api:8000;
+        proxy_pass $api;
+    }
+    location / {
+        return 301 https://$host${HTTPS_REDIRECT_PORT}$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name _;
+    server_tokens off;
+
+    ssl_certificate     /etc/nginx/certs/tls.crt;
+    ssl_certificate_key /etc/nginx/certs/tls.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+
+    root /usr/share/nginx/html;
+    # Attachments up to 10 MB plus the multipart envelope
+    client_max_body_size 11m;
+
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 1024;
+    gzip_types text/css application/javascript application/json image/svg+xml text/plain;
+
+    # Docker DNS, re-resolved: replicas of "api" are balanced and may come and go
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $api http://api:8000;
+
+    location /api/ {
+        include /etc/nginx/snippets/proxy.conf;
+        include /etc/nginx/snippets/security-headers.conf;
+        proxy_pass $api;
+    }
+
+    # Swagger UI and ReDoc load their scripts from a CDN and start with an inline script
+    location ~ ^/api/(docs|redoc)$ {
+        include /etc/nginx/snippets/proxy.conf;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://fastapi.tiangolo.com https://cdn.redoc.ly; worker-src blob:; frame-ancestors 'none'" always;
+        proxy_pass $api;
+    }
+
+    location = /health {
+        include /etc/nginx/snippets/proxy.conf;
+        proxy_pass $api;
+    }
+
+    location /ws/ {
+        include /etc/nginx/snippets/proxy.conf;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        # Clients ping every 20 s; the server closes idle sockets after 45 s
+        proxy_read_timeout 75s;
+        proxy_send_timeout 75s;
+        proxy_pass $api;
+    }
+
+    # Hashed file names never change: cache for a year
+    location /assets/ {
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        try_files $uri =404;
+    }
+
+    # Single-page app: unknown paths get index.html, which is always revalidated
+    location / {
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+        try_files $uri /index.html;
+    }
+}

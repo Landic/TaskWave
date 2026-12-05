@@ -1,11 +1,19 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.user import Email, Password, UserName, UserOut
 
 
 class RegisterRequest(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {"email": "anna@example.com", "password": "secret123", "name": "Anna Petrova"}
+            ]
+        }
+    )
+
     email: Email
     password: Password
     name: UserName
@@ -13,6 +21,14 @@ class RegisterRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {"email": "anna@example.com", "password": "secret123", "remember_me": True}
+            ]
+        }
+    )
+
     email: Email
     password: str = Field(max_length=128)
     remember_me: bool = False

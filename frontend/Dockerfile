@@ -13,3 +13,11 @@ CMD ["sh", "-c", "npm install --no-audit --no-fund && npm run dev -- --host 0.0.
 FROM deps AS build
 COPY . .
 RUN npm run build
+
+# Production: nginx with the built app; its config comes from infra/nginx
+# (compose passes it as the "nginx-config" build context)
+FROM nginx:1.27-alpine AS prod
+COPY --from=nginx-config default.conf.template /etc/nginx/templates/default.conf.template
+COPY --from=nginx-config proxy.conf security-headers.conf /etc/nginx/snippets/
+COPY --from=build /app/dist /usr/share/nginx/html
+EXPOSE 80 443

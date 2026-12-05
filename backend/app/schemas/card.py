@@ -81,6 +81,14 @@ class ListWithCards(ListOut):
 
 
 class CardCreate(Anchor):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {"title": "Write the spec", "priority": "high", "due_date": "2026-12-20T18:00:00Z"}
+            ]
+        }
+    )
+
     title: CardTitle
     description: CardDescription = ""
     due_date: DueDate | None = None
@@ -90,6 +98,12 @@ class CardCreate(Anchor):
 
 class CardUpdate(BaseModel):
     """Only the sent fields change. `null` clears due_date, priority and the cover fields."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [{"description": "## Scope\n- [ ] Login form", "due_date": None}]
+        }
+    )
 
     title: CardTitle | None = None
     description: CardDescription | None = None
@@ -131,6 +145,17 @@ class CardOut(BaseModel):
 
 
 class CardMove(Anchor):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "list_id": "0b6f3d4e-8c1a-4a57-9a52-3f1c2d9e7b10",
+                    "after_id": "5d2e9a61-77f4-4c0b-8e1d-2a6b9c3f4d51",
+                }
+            ]
+        }
+    )
+
     list_id: uuid.UUID = Field(description="Target list on the same board")
 
 

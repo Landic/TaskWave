@@ -20,6 +20,8 @@ export default defineConfig({
   use: {
     baseURL,
     trace: 'retain-on-failure',
+    // The production stack may run with a self-signed certificate
+    ignoreHTTPSErrors: true,
     screenshot: 'only-on-failure',
   },
   projects: [

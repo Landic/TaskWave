@@ -54,6 +54,8 @@ jobs:
         run: mypy app
       - name: Tests
         run: pytest --cov --cov-report=term --cov-report=xml
+      - name: Vulnerable dependencies
+        run: pip install pip-audit && pip-audit --skip-editable
 
   frontend:
     name: Frontend (lint, types, tests, build)
@@ -78,6 +80,37 @@ jobs:
         run: npm run test:coverage
       - name: Build (includes type check)
         run: npm run build
+      - name: Vulnerable dependencies
+        run: npm audit --audit-level=high
+
+  images:
+    name: Production images and stack
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Self-signed certificate and secrets
+        run: |
+          sh infra/certs/generate-self-signed.sh localhost
+          {
+            echo "PUBLIC_URL=https://localhost"
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)"
+            echo "JWT_SECRET=$(openssl rand -hex 32)"
+          } > .env.prod
+      - name: Build and start (two api replicas behind nginx)
+        run: docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build --wait
+      - name: Smoke test over HTTPS
+        run: |
+          set -e
+          curl -fsk https://localhost/health | grep -q '"status":"ok"'
+          curl -fsk https://localhost/boards/any -o /dev/null
+          curl -sk -D - https://localhost/ -o /dev/null | grep -qi "content-security-policy"
+          curl -s -o /dev/null -w "%{http_code}" http://localhost/ | grep -q 301
+          test "$(docker compose -f docker-compose.prod.yml --env-file .env.prod ps -q api | wc -l)" -eq 2
+      - name: Stack logs
+        if: failure()
+        run: docker compose -f docker-compose.prod.yml --env-file .env.prod logs --no-color --tail 200
 
   e2e:
     name: End-to-end (Playwright)

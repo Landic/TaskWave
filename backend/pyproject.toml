@@ -23,6 +23,8 @@ dependencies = [
     "python-multipart>=0.0.20",
     # FastAPI 0.165 telemetry calls the logs API with the pre-1.46 signature
     "opentelemetry-api<1.46",
+    # scripts/seed.py drives the app in-process
+    "httpx>=0.28",
 ]
 
 [project.optional-dependencies]
@@ -30,7 +32,6 @@ dev = [
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
     "pytest-cov>=6.0",
-    "httpx>=0.28",
     # WebSocket tests in the same event loop as the app (ASGIWebSocketTransport)
     "httpx-ws>=0.7",
     "ruff>=0.8",
