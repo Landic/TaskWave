@@ -185,6 +185,40 @@ describe('home page', () => {
       is_public: true,
     });
   });
+
+  it('takes the first workspace when the form opened before the workspaces arrived', async () => {
+    const user = userEvent.setup();
+    useWorkspaceApi([], []);
+    let release = () => {};
+    const loaded = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let workspaceId: unknown;
+    server.use(
+      http.get(`${API}/workspaces`, async () => {
+        await loaded;
+        return HttpResponse.json([personalWorkspace]);
+      }),
+      http.post(`${API}/workspaces/:id/boards`, ({ params }) => {
+        workspaceId = params.id;
+        return HttpResponse.json(makeBoard({ id: 'b-new', title: 'Early' }), { status: 201 });
+      }),
+    );
+    renderRoutes(routes, '/');
+
+    await user.click(await screen.findByRole('button', { name: 'Create' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Board' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Create board' });
+    // Nothing to create in yet
+    expect(within(dialog).getByRole('button', { name: /Create board/ })).toBeDisabled();
+    release();
+    await waitFor(() =>
+      expect(within(dialog).getByLabelText('Workspace')).toHaveValue(personalWorkspace.id),
+    );
+    await user.type(within(dialog).getByLabelText('Title'), 'Early');
+    await user.click(within(dialog).getByRole('button', { name: 'Create board' }));
+    await waitFor(() => expect(workspaceId).toBe(personalWorkspace.id));
+  });
 });
 
 describe('members page', () => {

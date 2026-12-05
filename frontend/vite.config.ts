@@ -30,5 +30,20 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     css: false,
     restoreMocks: true,
+    // Whole-app tests render routes with lazy chunks: slow machines and coverage need headroom
+    testTimeout: 15_000,
+    exclude: ['e2e/**', 'node_modules/**'],
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: [
+        'src/**/*.test.{ts,tsx}',
+        'src/test/**',
+        'src/shared/api/schema.d.ts',
+        'src/main.tsx',
+      ],
+      reporter: ['text-summary', 'html'],
+      thresholds: { statements: 77, branches: 72, functions: 74, lines: 79 },
+    },
   },
 });

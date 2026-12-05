@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import { routes } from '@/app/router';
 import { plainSnippet } from '@/features/search/snippet';
@@ -79,6 +79,11 @@ function useSearchApi(hits = HITS, nextCursor: string | null = null) {
 
 const field = () => screen.getByRole('combobox', { name: 'Search cards' });
 
+// The card window is a lazy chunk: load it before the timed tests (slow under coverage)
+beforeAll(async () => {
+  await import('@/pages/CardModalRoute');
+}, 60_000);
+
 describe('header search', () => {
   it('groups results by board and marks the words', async () => {
     const user = userEvent.setup();
@@ -134,10 +139,7 @@ describe('header search', () => {
       'true',
     );
     await user.keyboard('{ArrowUp}{Enter}');
-    // The card route is loaded lazily: allow for a slow first load
-    expect(
-      await screen.findByRole('heading', { name: 'Ops' }, { timeout: 5000 }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Ops' })).toBeInTheDocument();
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
   });
 

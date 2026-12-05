@@ -13,6 +13,7 @@ import {
   makeList,
   signedInRefresh,
   teamWorkspace,
+  testUser,
 } from '@/test/fixtures';
 import { renderRoutes } from '@/test/render';
 import { server } from '@/test/server';
@@ -271,5 +272,51 @@ describe('board view', () => {
     expect(card.parentElement).not.toHaveAttribute('aria-roledescription');
     expect(screen.queryByRole('button', { name: /Move list/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Add card to/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('board filters', () => {
+  it('filters by label and by "Assigned to me"', async () => {
+    const user = userEvent.setup();
+    const bug = { id: 'lb-bug', board_id: boardId, name: 'Bug', color: 'red' as const };
+    useBoardApi(
+      makeBoardDetail(makeBoard(), {
+        labels: [bug],
+        lists: [
+          makeList({ id: 'l-todo', title: 'To do' }, [
+            { title: 'Crash on save', label_ids: [bug.id] },
+            { title: 'Mine', member_ids: [testUser.id] },
+            { title: 'Other' },
+          ]),
+        ],
+      }),
+    );
+    renderRoutes(routes, `/boards/${boardId}`);
+    const todo = await screen.findByRole('region', { name: 'To do' });
+
+    await user.click(screen.getByRole('button', { name: 'Assigned to me' }));
+    expect(screen.getByRole('button', { name: 'Assigned to me' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(
+      within(todo)
+        .getAllByRole('article')
+        .map((card) => card.getAttribute('aria-label')),
+    ).toEqual(['Mine']);
+    expect(screen.getByText('1 of 3 cards')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Assigned to me' }));
+    await user.click(screen.getByRole('button', { name: /^Labels/ }));
+    await user.click(screen.getByRole('checkbox', { name: 'Bug' }));
+    await user.keyboard('{Escape}');
+    expect(
+      within(todo)
+        .getAllByRole('article')
+        .map((card) => card.getAttribute('aria-label')),
+    ).toEqual(['Crash on save']);
+
+    await user.click(screen.getByRole('button', { name: /^Remove filter: .*Bug/ }));
+    expect(within(todo).getAllByRole('article')).toHaveLength(3);
   });
 });

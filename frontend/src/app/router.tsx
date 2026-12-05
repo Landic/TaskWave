@@ -3,19 +3,15 @@ import { createBrowserRouter, type RouteObject } from 'react-router-dom';
 import { RootLayout } from '@/app/RootLayout';
 import { GuestOnly, RequireAuth } from '@/features/auth/RouteGuards';
 import { AuthPage } from '@/pages/AuthPage';
-import { BoardPage } from '@/pages/BoardPage';
 import { ForbiddenPage } from '@/pages/ForbiddenPage';
 import { HomePage } from '@/pages/HomePage';
 import { InvitePage } from '@/pages/InvitePage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
-import { ProfilePage } from '@/pages/ProfilePage';
 import { RouteErrorPage } from '@/pages/RouteErrorPage';
-import { MembersPage } from '@/pages/workspace/MembersPage';
-import { WorkspaceBoardsPage } from '@/pages/workspace/WorkspaceBoardsPage';
-import { WorkspaceLayout } from '@/pages/workspace/WorkspaceLayout';
-import { WorkspaceSettingsPage } from '@/pages/workspace/WorkspaceSettingsPage';
 import { AppShell } from '@/widgets/app-shell/AppShell';
 
+// Pages behind a click load on demand: the board (drag and drop), workspace pages and the profile.
+// Sign-in and the home page stay in the main chunk, they are what opens first.
 export const routes: RouteObject[] = [
   {
     element: <RootLayout />,
@@ -35,16 +31,43 @@ export const routes: RouteObject[] = [
             element: <AppShell />,
             children: [
               { path: '/', element: <HomePage /> },
-              { path: '/settings/profile', element: <ProfilePage /> },
+              {
+                path: '/settings/profile',
+                lazy: () =>
+                  import('@/pages/ProfilePage').then((module) => ({
+                    Component: module.ProfilePage,
+                  })),
+              },
             ],
           },
           {
             path: '/workspaces/:workspaceId',
-            element: <WorkspaceLayout />,
+            lazy: () =>
+              import('@/pages/workspace/WorkspaceLayout').then((module) => ({
+                Component: module.WorkspaceLayout,
+              })),
             children: [
-              { index: true, element: <WorkspaceBoardsPage /> },
-              { path: 'members', element: <MembersPage /> },
-              { path: 'settings', element: <WorkspaceSettingsPage /> },
+              {
+                index: true,
+                lazy: () =>
+                  import('@/pages/workspace/WorkspaceBoardsPage').then((module) => ({
+                    Component: module.WorkspaceBoardsPage,
+                  })),
+              },
+              {
+                path: 'members',
+                lazy: () =>
+                  import('@/pages/workspace/MembersPage').then((module) => ({
+                    Component: module.MembersPage,
+                  })),
+              },
+              {
+                path: 'settings',
+                lazy: () =>
+                  import('@/pages/workspace/WorkspaceSettingsPage').then((module) => ({
+                    Component: module.WorkspaceSettingsPage,
+                  })),
+              },
             ],
           },
         ],
@@ -52,7 +75,7 @@ export const routes: RouteObject[] = [
       // Public: anonymous visitors can open public boards and invitation previews
       {
         path: '/boards/:boardId',
-        element: <BoardPage />,
+        lazy: () => import('@/pages/BoardPage').then((module) => ({ Component: module.BoardPage })),
         // The card window opens over its board, so a card link shows both
         children: [
           {

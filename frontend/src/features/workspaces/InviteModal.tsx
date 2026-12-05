@@ -103,7 +103,7 @@ export function InviteModal({ workspace, onClose }: InviteModalProps) {
       if (result.status === 'added') {
         toast.success(`${result.member?.user.name ?? values.email} joined ${workspace.name}`);
       } else if (result.invitation?.url) {
-        // Email delivery arrives with the notifications feature; until then share the link
+        // The invitation was emailed; the link is shown too, for other ways to send it
         setEmailLink({ email: values.email, url: invitationLink(result.invitation.url) });
       }
       reset({ email: '', role: values.role });
@@ -157,8 +157,9 @@ export function InviteModal({ workspace, onClose }: InviteModalProps) {
           {emailLink && (
             <div className="flex flex-col gap-2 rounded-lg bg-slate-100 p-3 dark:bg-ink-800">
               <p className="text-sm">
-                {emailLink.email} doesn&apos;t have an account yet. Send them this link — the
-                invitation is applied when they sign up with this email.
+                {emailLink.email} doesn&apos;t have an account yet. We&apos;ve emailed them an
+                invitation; you can also share this link. It applies when they sign up with this
+                email.
               </p>
               <CopyField label="Invitation link" value={emailLink.url} />
             </div>

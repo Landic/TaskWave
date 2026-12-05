@@ -183,8 +183,7 @@ def upgrade() -> None:
     )
     # ### end Alembic commands ###
     # Existing boards get the default labels new boards are created with
-    op.execute(
-        """
+    op.execute("""
         INSERT INTO labels (id, board_id, name, color, created_at)
         SELECT gen_random_uuid(), boards.id, defaults.name, defaults.color::label_color,
                now() + defaults.ord * interval '1 microsecond'
@@ -193,8 +192,7 @@ def upgrade() -> None:
             ('Bug', 'red', 0), ('Feature', 'green', 1), ('Frontend', 'blue', 2),
             ('Backend', 'teal', 3), ('UI', 'violet', 4), ('Urgent', 'orange', 5)
         ) AS defaults(name, color, ord)
-        """
-    )
+        """)
 
 
 def downgrade() -> None:

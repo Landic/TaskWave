@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { clsx } from 'clsx';
 import { Check, Globe, Lock } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import { z } from 'zod';
@@ -68,6 +68,8 @@ function BoardForm({ onClose, board, workspaceId }: Omit<BoardFormModalProps, 'o
     register,
     handleSubmit,
     control,
+    getValues,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<Values>({
     resolver: zodResolver(schema),
@@ -80,6 +82,14 @@ function BoardForm({ onClose, board, workspaceId }: Omit<BoardFormModalProps, 'o
       is_public: board?.is_public ?? false,
     },
   });
+
+  // Opened before the workspaces arrived: the select shows the first one, so the form takes it too
+  const firstEditable = editable[0]?.id;
+  useEffect(() => {
+    if (!board && firstEditable && !getValues('workspaceId')) {
+      setValue('workspaceId', firstEditable);
+    }
+  }, [board, firstEditable, getValues, setValue]);
 
   const color = useWatch({ control, name: 'color' });
   const imageUrl = useWatch({ control, name: 'imageUrl' });
@@ -120,7 +130,12 @@ function BoardForm({ onClose, board, workspaceId }: Omit<BoardFormModalProps, 'o
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" form="board-form" loading={isSubmitting}>
+          <Button
+            type="submit"
+            form="board-form"
+            // A new board needs the workspace list first
+            loading={isSubmitting || (!board && workspaces.isPending)}
+          >
             {board ? 'Save' : 'Create board'}
           </Button>
         </>
