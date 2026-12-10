@@ -10,6 +10,8 @@ interface InlineEditProps {
   /** Opened from outside (e.g. a "Rename" menu item) */
   editing?: boolean;
   onEditingChange?: (editing: boolean) => void;
+  /** Long values wrap onto several lines instead of being cut with an ellipsis */
+  wrap?: boolean;
   className?: string;
   inputClassName?: string;
 }
@@ -22,6 +24,7 @@ export function InlineEdit({
   maxLength = 100,
   editing: controlled,
   onEditingChange,
+  wrap = false,
   className,
   inputClassName,
 }: InlineEditProps) {
@@ -86,7 +89,11 @@ export function InlineEdit({
       type="button"
       onClick={open}
       title={`Edit ${label.toLowerCase()}`}
-      className={clsx('min-w-0 truncate rounded-md px-1.5 text-left hover:bg-black/10', className)}
+      className={clsx(
+        'max-w-full min-w-0 rounded-md px-1.5 text-left hover:bg-black/10',
+        wrap ? 'break-words whitespace-normal' : 'truncate',
+        className,
+      )}
     >
       {value}
     </button>

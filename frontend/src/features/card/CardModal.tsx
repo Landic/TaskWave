@@ -215,7 +215,8 @@ function CardContent({
                 label="Card title"
                 maxLength={300}
                 onSave={(title) => update.mutate({ title })}
-                className="text-left"
+                wrap
+                inputClassName="w-full"
               />
             ) : (
               card.title
